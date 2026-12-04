@@ -1,0 +1,13 @@
+names:
+- Capped bottle
+- UnCapped bottle
+nc: 2
+roboflow:
+  license: CC BY 4.0
+  project: bottle-cap-wqcu3
+  url: https://universe.roboflow.com/aitech-a6cge/bottle-cap-wqcu3/dataset/3
+  version: 3
+  workspace: aitech-a6cge
+test: /kaggle/working/bottle_cap_dataset/test/images
+train: /kaggle/working/bottle_cap_dataset/train/images
+val: /kaggle/working/bottle_cap_dataset/valid/images
