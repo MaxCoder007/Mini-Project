@@ -1,0 +1,30 @@
+# YOLO Dataset Specification: Car Parts (Automotive ROI)
+# Generated deterministically by SuperviselyToYOLOConverter (Seed: 42)
+
+path: "C:/Users/Niteesh S Naik/OneDrive/Desktop/MiniProject/quality_inspection/data/processed/car_parts_yolo"
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: "Back-bumper"
+  1: "Back-door"
+  2: "Back-wheel"
+  3: "Back-window"
+  4: "Back-windshield"
+  5: "Fender"
+  6: "Front-bumper"
+  7: "Front-door"
+  8: "Front-wheel"
+  9: "Front-window"
+  10: "Grille"
+  11: "Headlight"
+  12: "Hood"
+  13: "License-plate"
+  14: "Mirror"
+  15: "Quarter-panel"
+  16: "Rocker-panel"
+  17: "Roof"
+  18: "Tail-light"
+  19: "Trunk"
+  20: "Windshield"

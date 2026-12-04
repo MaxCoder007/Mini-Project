@@ -1,0 +1,7 @@
+{"timestamp": "2026-12-04 22:16:14", "type": "normal", "status": "NORMAL", "confidence": 0.0, "confidence_percent": 0.0, "fire_confidence": 0.0, "smoke_confidence": 0.0, "object_count": 0}
+{"timestamp": "2026-12-04 22:16:21", "type": "smoke", "status": "SMOKE DETECTED", "confidence": 0.5956, "confidence_percent": 59.6, "fire_confidence": 0.0, "smoke_confidence": 0.5956, "object_count": 1}
+{"timestamp": "2026-12-04 22:16:26", "type": "normal", "status": "NORMAL", "confidence": 0.4788, "confidence_percent": 47.9, "fire_confidence": 0.4788, "smoke_confidence": 0.0, "object_count": 1}
+{"timestamp": "2026-12-04 22:16:26", "type": "fire", "status": "FIRE DETECTED", "confidence": 0.5452, "confidence_percent": 54.5, "fire_confidence": 0.5452, "smoke_confidence": 0.3353, "object_count": 2}
+{"timestamp": "2026-12-04 22:16:26", "type": "fire+smoke", "status": "FIRE + SMOKE DETECTED", "confidence": 0.5701, "confidence_percent": 57.0, "fire_confidence": 0.5701, "smoke_confidence": 0.3927, "object_count": 2}
+{"timestamp": "2026-12-04 22:16:32", "type": "smoke", "status": "SMOKE DETECTED", "confidence": 0.0, "confidence_percent": 0.0, "fire_confidence": 0.0, "smoke_confidence": 0.0, "object_count": 0}
+{"timestamp": "2026-12-04 22:16:32", "type": "normal", "status": "NORMAL", "confidence": 0.0, "confidence_percent": 0.0, "fire_confidence": 0.0, "smoke_confidence": 0.0, "object_count": 0}

@@ -1,0 +1,306 @@
+{
+  "execution_timestamp": "2026-12-04 21:44:50",
+  "sample_video": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\niteesh_model\\quality_inspection\\data\\sample_videos\\bracket_assembly_conveyor.mp4",
+  "annotated_video": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\niteesh_model\\output\\media\\bracket_inspection_annotated.mp4",
+  "keyframe_strip": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\niteesh_model\\output\\media\\unit_keyframes_strip.png",
+  "model_checkpoint": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\niteesh_model\\quality_inspection\\models\\patchcore\\patchcore_checkpoint.pt",
+  "calibration_file": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\niteesh_model\\quality_inspection\\results\\reports\\decision_calibration.json",
+  "thresholds": {
+    "pass_threshold": 1.0129,
+    "fail_threshold": 2.0871
+  },
+  "video_metadata": {
+    "width": 640,
+    "height": 360,
+    "fps": 24.0,
+    "total_frames": 288,
+    "duration_seconds": 12.0
+  },
+  "processing_wall_time_seconds": 35.53,
+  "mean_frame_latency_ms": 51.3,
+  "frame_decision_distribution": {
+    "PASS": 96,
+    "REVIEW": 48,
+    "FAIL": 144
+  },
+  "temporal_events_emitted": 3,
+  "events": [
+    {
+      "event_id": "2009b0bb-1f0f-4afb-a463-774f160ccbee",
+      "camera_id": "AOI_CAM_01",
+      "role": "quality",
+      "task": "anomaly_inspection",
+      "timestamp": "2026-12-04T16:14:20.471191Z",
+      "product_id": "BRK-002",
+      "anomaly_score": 1.9461750984191895,
+      "decision": "REVIEW",
+      "severity": "medium",
+      "bbox": [
+        96,
+        126,
+        66,
+        66
+      ],
+      "track_id": null,
+      "evidence_path": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\niteesh_model\\quality_inspection\\results\\inspections\\evidence\\2009b0bb-1f0f-4afb-a463-774f160ccbee_evidence.png",
+      "heatmap_path": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\niteesh_model\\quality_inspection\\results\\inspections\\heatmaps\\2009b0bb-1f0f-4afb-a463-774f160ccbee_heatmap.png",
+      "metadata": {
+        "start_frame": 48,
+        "end_frame": null,
+        "first_seen_timestamp": 2.0,
+        "last_seen_timestamp": 2.0,
+        "persistence_frames": 1,
+        "event_type": "quality_anomaly",
+        "roi_metadata": {
+          "mode": "manual",
+          "crop_box_xyxy": [
+            192,
+            52,
+            448,
+            308
+          ],
+          "offset_xy": [
+            192,
+            52
+          ]
+        },
+        "inference_latency_ms": 93.04,
+        "detected_damages": [],
+        "damage_count": 0,
+        "damage_severity": "unknown"
+      }
+    },
+    {
+      "event_id": "451395c5-b36c-4c93-8af1-a412527df521",
+      "camera_id": "AOI_CAM_01",
+      "role": "quality",
+      "task": "anomaly_inspection",
+      "timestamp": "2026-12-04T16:14:26.523657Z",
+      "product_id": "BRK-003",
+      "anomaly_score": 3.5453405380249023,
+      "decision": "FAIL",
+      "severity": "high",
+      "bbox": [
+        60,
+        59,
+        106,
+        96
+      ],
+      "track_id": null,
+      "evidence_path": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\niteesh_model\\quality_inspection\\results\\inspections\\evidence\\451395c5-b36c-4c93-8af1-a412527df521_evidence.png",
+      "heatmap_path": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\niteesh_model\\quality_inspection\\results\\inspections\\heatmaps\\451395c5-b36c-4c93-8af1-a412527df521_heatmap.png",
+      "metadata": {
+        "start_frame": 96,
+        "end_frame": null,
+        "first_seen_timestamp": 4.0,
+        "last_seen_timestamp": 4.0,
+        "persistence_frames": 1,
+        "event_type": "quality_anomaly",
+        "roi_metadata": {
+          "mode": "manual",
+          "crop_box_xyxy": [
+            192,
+            52,
+            448,
+            308
+          ],
+          "offset_xy": [
+            192,
+            52
+          ]
+        },
+        "inference_latency_ms": 45.3,
+        "detected_damages": [],
+        "damage_count": 0,
+        "damage_severity": "unknown"
+      }
+    },
+    {
+      "event_id": "ff871c53-a96e-49c5-86bb-9b4a669a8300",
+      "camera_id": "AOI_CAM_01",
+      "role": "quality",
+      "task": "anomaly_inspection",
+      "timestamp": "2026-12-04T16:14:32.123797Z",
+      "product_id": "BRK-004",
+      "anomaly_score": 2.8161637783050537,
+      "decision": "FAIL",
+      "severity": "high",
+      "bbox": [
+        173,
+        87,
+        83,
+        104
+      ],
+      "track_id": null,
+      "evidence_path": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\niteesh_model\\quality_inspection\\results\\inspections\\evidence\\ff871c53-a96e-49c5-86bb-9b4a669a8300_evidence.png",
+      "heatmap_path": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\niteesh_model\\quality_inspection\\results\\inspections\\heatmaps\\ff871c53-a96e-49c5-86bb-9b4a669a8300_heatmap.png",
+      "metadata": {
+        "start_frame": 144,
+        "end_frame": null,
+        "first_seen_timestamp": 6.0,
+        "last_seen_timestamp": 6.0,
+        "persistence_frames": 1,
+        "event_type": "quality_anomaly",
+        "roi_metadata": {
+          "mode": "manual",
+          "crop_box_xyxy": [
+            192,
+            52,
+            448,
+            308
+          ],
+          "offset_xy": [
+            192,
+            52
+          ]
+        },
+        "inference_latency_ms": 50.07,
+        "detected_damages": [],
+        "damage_count": 0,
+        "damage_severity": "unknown"
+      }
+    }
+  ],
+  "unit_summaries": [
+    {
+      "unit_id": "BRK-001",
+      "archetype": "good",
+      "description": "Nominal Bracket",
+      "frames": 48,
+      "mean_anomaly_score": 0.8436,
+      "min_anomaly_score": 0.7909,
+      "max_anomaly_score": 0.9554,
+      "verdict": "PASS"
+    },
+    {
+      "unit_id": "BRK-002",
+      "archetype": "missing_clip",
+      "description": "Missing Retention Clip",
+      "frames": 48,
+      "mean_anomaly_score": 1.9439,
+      "min_anomaly_score": 1.9138,
+      "max_anomaly_score": 1.9734,
+      "verdict": "REVIEW"
+    },
+    {
+      "unit_id": "BRK-003",
+      "archetype": "surface_scratch",
+      "description": "Surface Scratch",
+      "frames": 48,
+      "mean_anomaly_score": 3.5208,
+      "min_anomaly_score": 3.4881,
+      "max_anomaly_score": 3.5706,
+      "verdict": "FAIL"
+    },
+    {
+      "unit_id": "BRK-004",
+      "archetype": "bent_edge",
+      "description": "Bent Perimeter Edge",
+      "frames": 48,
+      "mean_anomaly_score": 2.7983,
+      "min_anomaly_score": 2.7499,
+      "max_anomaly_score": 2.8477,
+      "verdict": "FAIL"
+    },
+    {
+      "unit_id": "BRK-005",
+      "archetype": "weld_spatter",
+      "description": "Weld Spatter",
+      "frames": 48,
+      "mean_anomaly_score": 3.9881,
+      "min_anomaly_score": 3.9224,
+      "max_anomaly_score": 4.0669,
+      "verdict": "FAIL"
+    },
+    {
+      "unit_id": "BRK-006",
+      "archetype": "good",
+      "description": "Nominal Bracket",
+      "frames": 48,
+      "mean_anomaly_score": 0.8441,
+      "min_anomaly_score": 0.8089,
+      "max_anomaly_score": 0.9367,
+      "verdict": "PASS"
+    }
+  ],
+  "multi_model_keyframe_comparison": [
+    {
+      "unit_id": "BRK-001",
+      "archetype": "good",
+      "label": "Nominal Bracket",
+      "frame_idx": 24,
+      "patchcore_score": 0.8312,
+      "patchcore_decision": "PASS",
+      "patchcore_latency_ms": 42.16,
+      "padim_score": 239.9634,
+      "padim_latency_ms": 46.94,
+      "efficientad_score": 3.5023,
+      "efficientad_latency_ms": 41.68
+    },
+    {
+      "unit_id": "BRK-002",
+      "archetype": "missing_clip",
+      "label": "Missing Retention Clip",
+      "frame_idx": 72,
+      "patchcore_score": 1.9626,
+      "patchcore_decision": "REVIEW",
+      "patchcore_latency_ms": 73.89,
+      "padim_score": 9916.5859,
+      "padim_latency_ms": 70.74,
+      "efficientad_score": 4.5763,
+      "efficientad_latency_ms": 46.37
+    },
+    {
+      "unit_id": "BRK-003",
+      "archetype": "surface_scratch",
+      "label": "Surface Scratch",
+      "frame_idx": 120,
+      "patchcore_score": 3.4881,
+      "patchcore_decision": "FAIL",
+      "patchcore_latency_ms": 50.43,
+      "padim_score": 9036.9727,
+      "padim_latency_ms": 52.99,
+      "efficientad_score": 6.3898,
+      "efficientad_latency_ms": 41.18
+    },
+    {
+      "unit_id": "BRK-004",
+      "archetype": "bent_edge",
+      "label": "Bent Perimeter Edge",
+      "frame_idx": 168,
+      "patchcore_score": 2.8012,
+      "patchcore_decision": "FAIL",
+      "patchcore_latency_ms": 45.74,
+      "padim_score": 17758.9863,
+      "padim_latency_ms": 49.05,
+      "efficientad_score": 4.4037,
+      "efficientad_latency_ms": 43.04
+    },
+    {
+      "unit_id": "BRK-005",
+      "archetype": "weld_spatter",
+      "label": "Weld Spatter",
+      "frame_idx": 216,
+      "patchcore_score": 4.0528,
+      "patchcore_decision": "FAIL",
+      "patchcore_latency_ms": 46.66,
+      "padim_score": 7857.2065,
+      "padim_latency_ms": 47.26,
+      "efficientad_score": 33.5023,
+      "efficientad_latency_ms": 40.65
+    },
+    {
+      "unit_id": "BRK-006",
+      "archetype": "good",
+      "label": "Nominal Bracket",
+      "frame_idx": 264,
+      "patchcore_score": 0.8631,
+      "patchcore_decision": "PASS",
+      "patchcore_latency_ms": 44.38,
+      "padim_score": 304.0318,
+      "padim_latency_ms": 58.9,
+      "efficientad_score": 6.4646,
+      "efficientad_latency_ms": 50.54
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+# YOLO dataset: downloaded Roboflow car damage detection dataset (22 classes)
+# Dataset path for the downloaded Roboflow export.
+path: "C:/Users/Niteesh S Naik/OneDrive/Desktop/MiniProject/quality_inspection/new dataset/Car Damage Detection.v2i.yolov8"
+train: train/images
+val: valid/images
+test: test/images
+
+names:
+  0: Front-Windscreen-Damage
+  1: Headlight-Damage
+  2: Major-Rear-Bumper-Dent
+  3: Rear-windscreen-Damage
+  4: RunningBoard-Dent
+  5: Sidemirror-Damage
+  6: Signlight-Damage
+  7: Taillight-Damage
+  8: bonnet-dent
+  9: doorouter-dent
+  10: doorouter-scratch
+  11: fender-dent
+  12: front-bumper-dent
+  13: front-bumper-scratch
+  14: medium-Bodypanel-Dent
+  15: paint-chip
+  16: paint-trace
+  17: pillar-dent
+  18: quaterpanel-dent
+  19: rear-bumper-dent
+  20: rear-bumper-scratch
+  21: roof-dent

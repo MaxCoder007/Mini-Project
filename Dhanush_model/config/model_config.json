@@ -1,0 +1,13 @@
+{
+  "model_name": "Construction-PPE YOLO11n",
+  "architecture": "YOLO11n",
+  "input_size": 1280,
+  "default_confidence": 0.25,
+  "default_nms_iou": 0.45,
+  "class_mapping_file": "config/class_mapping.json",
+  "checkpoint_file": "model/best.pt",
+  "inference_script": "inference.py",
+  "recommended_python_version": "3.11",
+  "framework": "Ultralytics",
+  "framework_version": "8.4.164"
+}

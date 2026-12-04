@@ -1,0 +1,8 @@
+Camera ID,Camera Name,Target Component,Orientation,Target Count,All Counts,Resolution,Video Frames,Annotated Video
+CAM-01,DOOR CAMERA,car_door,vertical,6,{'car_door': 6},848x478,240,door_annotated.mp4
+CAM-02,BONNET CAMERA,car_bonnet,horizontal,4,"{'car_bonnet': 4, 'bearing': 3}",848x478,240,hood_annotated.mp4
+CAM-03,CAR CAMERA,car,vertical,2,{'car': 2},848x478,240,car_annotated.mp4
+CAM-04,GEAR CAMERA,gear,horizontal,11,"{'car_door': 5, 'gear': 11}",1280x720,240,Gears_annotated.mp4
+CAM-05,SPARK PLUG CAMERA,spark_plug,horizontal,7,{'spark_plug': 7},1280x720,240,Spark_plugs_annotated.mp4
+CAM-06,BRAKE PAD CAMERA,brake_pad,horizontal,6,{'brake_pad': 6},1280x720,240,Brake_pads_annotated.mp4
+CAM-07,BEARING CAMERA,bearing,horizontal,3,{'bearing': 3},848x478,240,bearing_annotated.mp4

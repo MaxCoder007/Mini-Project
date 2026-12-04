@@ -1,0 +1,28 @@
+# Quality Inspection Pipeline Configuration
+# Direct Quality Inspection:
+# Stage 1: Defect / Damage detection (YOLO Car Damages)
+# Stage 2: High-Resolution Anomaly Detection (PatchCore / EfficientAD)
+
+product_id_default: "car_body"
+
+roi:
+  mode: "manual"          # "manual" | "yolo"
+  manual:
+    coord_mode: "absolute"  # "absolute" | "normalized"
+    x: 0
+    y: 0
+    width: 256
+    height: 256
+  yolo:
+    weights: null
+    class_filter: null
+    conf_threshold: 0.25
+
+damage:
+  enabled: true
+  weights: "models/yolo/yolo_cardd_damage.pt"
+  conf_threshold: 0.40
+
+inspection:
+  checkpoint: "models/patchcore/patchcore_checkpoint.pt"
+  gaussian_blur_sigma: 4.0

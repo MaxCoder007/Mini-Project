@@ -1,0 +1,450 @@
+{
+  "execution_timestamp": "2026-11-18 12:12:37",
+  "model_used": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\ai-powered-production-monitoring\\runs\\detect\\models\\production_7class_car_v1-2\\weights\\best.pt",
+  "total_camera_feeds": 7,
+  "total_frames_processed_per_feed": 240,
+  "total_target_products_counted": 39,
+  "total_processing_time_seconds": 116.07,
+  "average_processing_fps": 2.07,
+  "camera_metrics": [
+    {
+      "camera_id": "CAM-01",
+      "camera_name": "DOOR CAMERA",
+      "target_class": "car_door",
+      "target_count": 6,
+      "all_detected_counts": {
+        "car_door": 6
+      },
+      "orientation": "vertical",
+      "line_position": 0.5,
+      "total_frames": 240,
+      "fps": 24.0,
+      "resolution": "848x478",
+      "annotated_video": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\ai-powered-production-monitoring\\output\\media\\door_annotated.mp4"
+    },
+    {
+      "camera_id": "CAM-02",
+      "camera_name": "BONNET CAMERA",
+      "target_class": "car_bonnet",
+      "target_count": 4,
+      "all_detected_counts": {
+        "car_bonnet": 4,
+        "bearing": 3
+      },
+      "orientation": "horizontal",
+      "line_position": 0.5,
+      "total_frames": 240,
+      "fps": 24.0,
+      "resolution": "848x478",
+      "annotated_video": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\ai-powered-production-monitoring\\output\\media\\hood_annotated.mp4"
+    },
+    {
+      "camera_id": "CAM-03",
+      "camera_name": "CAR CAMERA",
+      "target_class": "car",
+      "target_count": 2,
+      "all_detected_counts": {
+        "car": 2
+      },
+      "orientation": "vertical",
+      "line_position": 0.5,
+      "total_frames": 240,
+      "fps": 24.0,
+      "resolution": "848x478",
+      "annotated_video": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\ai-powered-production-monitoring\\output\\media\\car_annotated.mp4"
+    },
+    {
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "target_class": "gear",
+      "target_count": 11,
+      "all_detected_counts": {
+        "car_door": 5,
+        "gear": 11
+      },
+      "orientation": "horizontal",
+      "line_position": 0.5,
+      "total_frames": 240,
+      "fps": 24.0,
+      "resolution": "1280x720",
+      "annotated_video": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\ai-powered-production-monitoring\\output\\media\\Gears_annotated.mp4"
+    },
+    {
+      "camera_id": "CAM-05",
+      "camera_name": "SPARK PLUG CAMERA",
+      "target_class": "spark_plug",
+      "target_count": 7,
+      "all_detected_counts": {
+        "spark_plug": 7
+      },
+      "orientation": "horizontal",
+      "line_position": 0.5,
+      "total_frames": 240,
+      "fps": 24.0,
+      "resolution": "1280x720",
+      "annotated_video": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\ai-powered-production-monitoring\\output\\media\\Spark_plugs_annotated.mp4"
+    },
+    {
+      "camera_id": "CAM-06",
+      "camera_name": "BRAKE PAD CAMERA",
+      "target_class": "brake_pad",
+      "target_count": 6,
+      "all_detected_counts": {
+        "brake_pad": 6
+      },
+      "orientation": "horizontal",
+      "line_position": 0.5,
+      "total_frames": 240,
+      "fps": 24.0,
+      "resolution": "1280x720",
+      "annotated_video": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\ai-powered-production-monitoring\\output\\media\\Brake_pads_annotated.mp4"
+    },
+    {
+      "camera_id": "CAM-07",
+      "camera_name": "BEARING CAMERA",
+      "target_class": "bearing",
+      "target_count": 3,
+      "all_detected_counts": {
+        "bearing": 3
+      },
+      "orientation": "horizontal",
+      "line_position": 0.5,
+      "total_frames": 240,
+      "fps": 24.0,
+      "resolution": "848x478",
+      "annotated_video": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\ai-powered-production-monitoring\\output\\media\\bearing_annotated.mp4"
+    }
+  ],
+  "crossing_events": [
+    {
+      "frame": 10,
+      "timestamp_s": 0.42,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "car_door"
+    },
+    {
+      "frame": 10,
+      "timestamp_s": 0.42,
+      "camera_id": "CAM-06",
+      "camera_name": "BRAKE PAD CAMERA",
+      "class_name": "brake_pad"
+    },
+    {
+      "frame": 11,
+      "timestamp_s": 0.46,
+      "camera_id": "CAM-03",
+      "camera_name": "CAR CAMERA",
+      "class_name": "car"
+    },
+    {
+      "frame": 15,
+      "timestamp_s": 0.62,
+      "camera_id": "CAM-01",
+      "camera_name": "DOOR CAMERA",
+      "class_name": "car_door"
+    },
+    {
+      "frame": 16,
+      "timestamp_s": 0.67,
+      "camera_id": "CAM-02",
+      "camera_name": "BONNET CAMERA",
+      "class_name": "car_bonnet"
+    },
+    {
+      "frame": 19,
+      "timestamp_s": 0.79,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "gear"
+    },
+    {
+      "frame": 23,
+      "timestamp_s": 0.96,
+      "camera_id": "CAM-02",
+      "camera_name": "BONNET CAMERA",
+      "class_name": "bearing"
+    },
+    {
+      "frame": 36,
+      "timestamp_s": 1.5,
+      "camera_id": "CAM-05",
+      "camera_name": "SPARK PLUG CAMERA",
+      "class_name": "spark_plug"
+    },
+    {
+      "frame": 42,
+      "timestamp_s": 1.75,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "car_door"
+    },
+    {
+      "frame": 44,
+      "timestamp_s": 1.83,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "gear"
+    },
+    {
+      "frame": 50,
+      "timestamp_s": 2.08,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "car_door"
+    },
+    {
+      "frame": 51,
+      "timestamp_s": 2.12,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "car_door"
+    },
+    {
+      "frame": 56,
+      "timestamp_s": 2.33,
+      "camera_id": "CAM-06",
+      "camera_name": "BRAKE PAD CAMERA",
+      "class_name": "brake_pad"
+    },
+    {
+      "frame": 66,
+      "timestamp_s": 2.75,
+      "camera_id": "CAM-05",
+      "camera_name": "SPARK PLUG CAMERA",
+      "class_name": "spark_plug"
+    },
+    {
+      "frame": 71,
+      "timestamp_s": 2.96,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "gear"
+    },
+    {
+      "frame": 72,
+      "timestamp_s": 3.0,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "gear"
+    },
+    {
+      "frame": 72,
+      "timestamp_s": 3.0,
+      "camera_id": "CAM-07",
+      "camera_name": "BEARING CAMERA",
+      "class_name": "bearing"
+    },
+    {
+      "frame": 79,
+      "timestamp_s": 3.29,
+      "camera_id": "CAM-02",
+      "camera_name": "BONNET CAMERA",
+      "class_name": "bearing"
+    },
+    {
+      "frame": 92,
+      "timestamp_s": 3.83,
+      "camera_id": "CAM-06",
+      "camera_name": "BRAKE PAD CAMERA",
+      "class_name": "brake_pad"
+    },
+    {
+      "frame": 101,
+      "timestamp_s": 4.21,
+      "camera_id": "CAM-05",
+      "camera_name": "SPARK PLUG CAMERA",
+      "class_name": "spark_plug"
+    },
+    {
+      "frame": 106,
+      "timestamp_s": 4.42,
+      "camera_id": "CAM-01",
+      "camera_name": "DOOR CAMERA",
+      "class_name": "car_door"
+    },
+    {
+      "frame": 116,
+      "timestamp_s": 4.83,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "gear"
+    },
+    {
+      "frame": 119,
+      "timestamp_s": 4.96,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "gear"
+    },
+    {
+      "frame": 125,
+      "timestamp_s": 5.21,
+      "camera_id": "CAM-02",
+      "camera_name": "BONNET CAMERA",
+      "class_name": "car_bonnet"
+    },
+    {
+      "frame": 139,
+      "timestamp_s": 5.79,
+      "camera_id": "CAM-05",
+      "camera_name": "SPARK PLUG CAMERA",
+      "class_name": "spark_plug"
+    },
+    {
+      "frame": 139,
+      "timestamp_s": 5.79,
+      "camera_id": "CAM-06",
+      "camera_name": "BRAKE PAD CAMERA",
+      "class_name": "brake_pad"
+    },
+    {
+      "frame": 142,
+      "timestamp_s": 5.92,
+      "camera_id": "CAM-02",
+      "camera_name": "BONNET CAMERA",
+      "class_name": "bearing"
+    },
+    {
+      "frame": 143,
+      "timestamp_s": 5.96,
+      "camera_id": "CAM-07",
+      "camera_name": "BEARING CAMERA",
+      "class_name": "bearing"
+    },
+    {
+      "frame": 144,
+      "timestamp_s": 6.0,
+      "camera_id": "CAM-02",
+      "camera_name": "BONNET CAMERA",
+      "class_name": "car_bonnet"
+    },
+    {
+      "frame": 151,
+      "timestamp_s": 6.29,
+      "camera_id": "CAM-03",
+      "camera_name": "CAR CAMERA",
+      "class_name": "car"
+    },
+    {
+      "frame": 151,
+      "timestamp_s": 6.29,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "gear"
+    },
+    {
+      "frame": 161,
+      "timestamp_s": 6.71,
+      "camera_id": "CAM-01",
+      "camera_name": "DOOR CAMERA",
+      "class_name": "car_door"
+    },
+    {
+      "frame": 165,
+      "timestamp_s": 6.88,
+      "camera_id": "CAM-05",
+      "camera_name": "SPARK PLUG CAMERA",
+      "class_name": "spark_plug"
+    },
+    {
+      "frame": 167,
+      "timestamp_s": 6.96,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "gear"
+    },
+    {
+      "frame": 171,
+      "timestamp_s": 7.12,
+      "camera_id": "CAM-01",
+      "camera_name": "DOOR CAMERA",
+      "class_name": "car_door"
+    },
+    {
+      "frame": 189,
+      "timestamp_s": 7.88,
+      "camera_id": "CAM-06",
+      "camera_name": "BRAKE PAD CAMERA",
+      "class_name": "brake_pad"
+    },
+    {
+      "frame": 192,
+      "timestamp_s": 8.0,
+      "camera_id": "CAM-07",
+      "camera_name": "BEARING CAMERA",
+      "class_name": "bearing"
+    },
+    {
+      "frame": 193,
+      "timestamp_s": 8.04,
+      "camera_id": "CAM-05",
+      "camera_name": "SPARK PLUG CAMERA",
+      "class_name": "spark_plug"
+    },
+    {
+      "frame": 199,
+      "timestamp_s": 8.29,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "gear"
+    },
+    {
+      "frame": 201,
+      "timestamp_s": 8.38,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "gear"
+    },
+    {
+      "frame": 213,
+      "timestamp_s": 8.88,
+      "camera_id": "CAM-01",
+      "camera_name": "DOOR CAMERA",
+      "class_name": "car_door"
+    },
+    {
+      "frame": 221,
+      "timestamp_s": 9.21,
+      "camera_id": "CAM-05",
+      "camera_name": "SPARK PLUG CAMERA",
+      "class_name": "spark_plug"
+    },
+    {
+      "frame": 223,
+      "timestamp_s": 9.29,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "car_door"
+    },
+    {
+      "frame": 228,
+      "timestamp_s": 9.5,
+      "camera_id": "CAM-02",
+      "camera_name": "BONNET CAMERA",
+      "class_name": "car_bonnet"
+    },
+    {
+      "frame": 230,
+      "timestamp_s": 9.58,
+      "camera_id": "CAM-01",
+      "camera_name": "DOOR CAMERA",
+      "class_name": "car_door"
+    },
+    {
+      "frame": 235,
+      "timestamp_s": 9.79,
+      "camera_id": "CAM-04",
+      "camera_name": "GEAR CAMERA",
+      "class_name": "gear"
+    },
+    {
+      "frame": 236,
+      "timestamp_s": 9.83,
+      "camera_id": "CAM-06",
+      "camera_name": "BRAKE PAD CAMERA",
+      "class_name": "brake_pad"
+    }
+  ],
+  "dashboard_video": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\ai-powered-production-monitoring\\output\\media\\production_monitoring_dashboard.mp4"
+}

@@ -1,0 +1,13 @@
+# CarDD damage detector dataset configuration (COCO converted to YOLO format).
+path: "C:/Users/Niteesh S Naik/OneDrive/Desktop/MiniProject/quality_inspection/data/processed/cardd_yolo"
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: dent
+  1: scratch
+  2: crack
+  3: glass_shatter
+  4: lamp_broken
+  5: tire_flat

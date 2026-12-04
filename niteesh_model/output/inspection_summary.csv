@@ -1,0 +1,7 @@
+Unit ID,Archetype,Description,Frames,Mean Score,Min Score,Max Score,Verdict
+BRK-001,good,Nominal Bracket,48,0.8436,0.7909,0.9554,PASS
+BRK-002,missing_clip,Missing Retention Clip,48,1.9439,1.9138,1.9734,REVIEW
+BRK-003,surface_scratch,Surface Scratch,48,3.5208,3.4881,3.5706,FAIL
+BRK-004,bent_edge,Bent Perimeter Edge,48,2.7983,2.7499,2.8477,FAIL
+BRK-005,weld_spatter,Weld Spatter,48,3.9881,3.9224,4.0669,FAIL
+BRK-006,good,Nominal Bracket,48,0.8441,0.8089,0.9367,PASS

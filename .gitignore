@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Large binary media (generated/sample videos can be regenerated via scripts)
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.wmv
+*.flv
+*.m4v
+
+# High-volume frame label dumps
+Dhanush_model/output*/labels/
+
+# Raw dataset archives and heavy downloaded splits
+**/data/download/
+**/data/downloads/
+**/data/raw/
+**/data/processed/
+*.zip
+*.tar.gz
+
+# Secrets and local environment config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs and IDE/OS artifacts
+*.log
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

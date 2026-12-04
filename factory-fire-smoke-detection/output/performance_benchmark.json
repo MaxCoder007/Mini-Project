@@ -1,0 +1,757 @@
+{
+  "execution_timestamp": "2026-12-04 22:29:11",
+  "model_path": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\factory-fire-smoke-detection\\models\\best.pt",
+  "video": {
+    "path": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\factory-fire-smoke-detection\\samples\\warehouse_stress_scenario.mp4",
+    "annotated_path": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\factory-fire-smoke-detection\\output\\media\\warehouse_stress_annotated.mp4",
+    "width": 1280,
+    "height": 720,
+    "fps": 24.0,
+    "total_frames": 360,
+    "duration_seconds": 15.0
+  },
+  "baseline_conf_0_25": {
+    "config": {
+      "conf": 0.25,
+      "frame_window": 5,
+      "required_detections": 3,
+      "stride": 1
+    },
+    "hazard_metrics_confirmed": {
+      "tp": 172,
+      "fp": 0,
+      "fn": 12,
+      "tn": 176,
+      "accuracy": 0.9667,
+      "precision": 1.0,
+      "recall": 0.9348,
+      "f1": 0.9663,
+      "fpr": 0.0
+    },
+    "hazard_metrics_raw": {
+      "tp": 172,
+      "fp": 1,
+      "fn": 12,
+      "tn": 175,
+      "accuracy": 0.9639,
+      "precision": 0.9942,
+      "recall": 0.9348,
+      "f1": 0.9636,
+      "fpr": 0.0057
+    },
+    "fire_metrics_confirmed": {
+      "tp": 95,
+      "fp": 2,
+      "fn": 4,
+      "tn": 259,
+      "accuracy": 0.9833,
+      "precision": 0.9794,
+      "recall": 0.9596,
+      "f1": 0.9694,
+      "fpr": 0.0077
+    },
+    "smoke_metrics_confirmed": {
+      "tp": 163,
+      "fp": 0,
+      "fn": 21,
+      "tn": 176,
+      "accuracy": 0.9417,
+      "precision": 1.0,
+      "recall": 0.8859,
+      "f1": 0.9395,
+      "fpr": 0.0
+    },
+    "glitch_test": {
+      "raw_triggered_on_glitch_frame_84": true,
+      "confirmed_false_alarm_in_phase2": false
+    },
+    "onset_delays": {
+      "smoke_delay_frames": 7,
+      "smoke_delay_seconds": 0.292,
+      "fire_delay_frames": 4,
+      "fire_delay_seconds": 0.167
+    },
+    "performance": {
+      "frames_in_video": 360,
+      "frames_inferred": 360,
+      "wall_time_seconds": 33.35,
+      "effective_stream_fps": 10.8,
+      "mean_inference_ms": 81.14,
+      "median_inference_ms": 78.35,
+      "p95_inference_ms": 103.8,
+      "p99_inference_ms": 165.69,
+      "mean_cpu_percent": 44.5,
+      "peak_ram_mb": 714.1
+    }
+  },
+  "temporal_ablation_raw_1_of_1": {
+    "config": {
+      "conf": 0.25,
+      "frame_window": 1,
+      "required_detections": 1,
+      "stride": 1
+    },
+    "hazard_metrics_confirmed": {
+      "tp": 172,
+      "fp": 1,
+      "fn": 12,
+      "tn": 175,
+      "accuracy": 0.9639,
+      "precision": 0.9942,
+      "recall": 0.9348,
+      "f1": 0.9636,
+      "fpr": 0.0057
+    },
+    "hazard_metrics_raw": {
+      "tp": 172,
+      "fp": 1,
+      "fn": 12,
+      "tn": 175,
+      "accuracy": 0.9639,
+      "precision": 0.9942,
+      "recall": 0.9348,
+      "f1": 0.9636,
+      "fpr": 0.0057
+    },
+    "fire_metrics_confirmed": {
+      "tp": 97,
+      "fp": 1,
+      "fn": 2,
+      "tn": 260,
+      "accuracy": 0.9917,
+      "precision": 0.9898,
+      "recall": 0.9798,
+      "f1": 0.9848,
+      "fpr": 0.0038
+    },
+    "smoke_metrics_confirmed": {
+      "tp": 163,
+      "fp": 1,
+      "fn": 21,
+      "tn": 175,
+      "accuracy": 0.9389,
+      "precision": 0.9939,
+      "recall": 0.8859,
+      "f1": 0.9368,
+      "fpr": 0.0057
+    },
+    "glitch_test": {
+      "raw_triggered_on_glitch_frame_84": true,
+      "confirmed_false_alarm_in_phase2": true
+    },
+    "onset_delays": {
+      "smoke_delay_frames": 5,
+      "smoke_delay_seconds": 0.208,
+      "fire_delay_frames": 2,
+      "fire_delay_seconds": 0.083
+    },
+    "performance": {
+      "frames_in_video": 360,
+      "frames_inferred": 360,
+      "wall_time_seconds": 28.57,
+      "effective_stream_fps": 12.6,
+      "mean_inference_ms": 74.04,
+      "median_inference_ms": 64.05,
+      "p95_inference_ms": 119.24,
+      "p99_inference_ms": 267.14,
+      "mean_cpu_percent": 50.9,
+      "peak_ram_mb": 661.1
+    }
+  },
+  "threshold_sensitivity": [
+    {
+      "config": {
+        "conf": 0.15,
+        "frame_window": 5,
+        "required_detections": 3,
+        "stride": 1
+      },
+      "hazard_metrics_confirmed": {
+        "tp": 176,
+        "fp": 120,
+        "fn": 8,
+        "tn": 56,
+        "accuracy": 0.6444,
+        "precision": 0.5946,
+        "recall": 0.9565,
+        "f1": 0.7333,
+        "fpr": 0.6818
+      },
+      "hazard_metrics_raw": {
+        "tp": 175,
+        "fp": 120,
+        "fn": 9,
+        "tn": 56,
+        "accuracy": 0.6417,
+        "precision": 0.5932,
+        "recall": 0.9511,
+        "f1": 0.7307,
+        "fpr": 0.6818
+      },
+      "fire_metrics_confirmed": {
+        "tp": 95,
+        "fp": 164,
+        "fn": 4,
+        "tn": 97,
+        "accuracy": 0.5333,
+        "precision": 0.3668,
+        "recall": 0.9596,
+        "f1": 0.5307,
+        "fpr": 0.6284
+      },
+      "smoke_metrics_confirmed": {
+        "tp": 164,
+        "fp": 0,
+        "fn": 20,
+        "tn": 176,
+        "accuracy": 0.9444,
+        "precision": 1.0,
+        "recall": 0.8913,
+        "f1": 0.9425,
+        "fpr": 0.0
+      },
+      "glitch_test": {
+        "raw_triggered_on_glitch_frame_84": true,
+        "confirmed_false_alarm_in_phase2": true
+      },
+      "onset_delays": {
+        "smoke_delay_frames": 7,
+        "smoke_delay_seconds": 0.292,
+        "fire_delay_frames": -8,
+        "fire_delay_seconds": -0.333
+      },
+      "performance": {
+        "frames_in_video": 360,
+        "frames_inferred": 360,
+        "wall_time_seconds": 35.14,
+        "effective_stream_fps": 10.24,
+        "mean_inference_ms": 90.01,
+        "median_inference_ms": 87.8,
+        "p95_inference_ms": 108.83,
+        "p99_inference_ms": 154.34,
+        "mean_cpu_percent": 44.0,
+        "peak_ram_mb": 676.2
+      }
+    },
+    {
+      "config": {
+        "conf": 0.2,
+        "frame_window": 5,
+        "required_detections": 3,
+        "stride": 1
+      },
+      "hazard_metrics_confirmed": {
+        "tp": 172,
+        "fp": 3,
+        "fn": 12,
+        "tn": 173,
+        "accuracy": 0.9583,
+        "precision": 0.9829,
+        "recall": 0.9348,
+        "f1": 0.9582,
+        "fpr": 0.017
+      },
+      "hazard_metrics_raw": {
+        "tp": 172,
+        "fp": 11,
+        "fn": 12,
+        "tn": 165,
+        "accuracy": 0.9361,
+        "precision": 0.9399,
+        "recall": 0.9348,
+        "f1": 0.9373,
+        "fpr": 0.0625
+      },
+      "fire_metrics_confirmed": {
+        "tp": 95,
+        "fp": 5,
+        "fn": 4,
+        "tn": 256,
+        "accuracy": 0.975,
+        "precision": 0.95,
+        "recall": 0.9596,
+        "f1": 0.9548,
+        "fpr": 0.0192
+      },
+      "smoke_metrics_confirmed": {
+        "tp": 163,
+        "fp": 0,
+        "fn": 21,
+        "tn": 176,
+        "accuracy": 0.9417,
+        "precision": 1.0,
+        "recall": 0.8859,
+        "f1": 0.9395,
+        "fpr": 0.0
+      },
+      "glitch_test": {
+        "raw_triggered_on_glitch_frame_84": true,
+        "confirmed_false_alarm_in_phase2": false
+      },
+      "onset_delays": {
+        "smoke_delay_frames": 7,
+        "smoke_delay_seconds": 0.292,
+        "fire_delay_frames": 4,
+        "fire_delay_seconds": 0.167
+      },
+      "performance": {
+        "frames_in_video": 360,
+        "frames_inferred": 360,
+        "wall_time_seconds": 32.39,
+        "effective_stream_fps": 11.11,
+        "mean_inference_ms": 81.17,
+        "median_inference_ms": 85.1,
+        "p95_inference_ms": 99.33,
+        "p99_inference_ms": 158.49,
+        "mean_cpu_percent": 46.7,
+        "peak_ram_mb": 646.3
+      }
+    },
+    {
+      "config": {
+        "conf": 0.25,
+        "frame_window": 5,
+        "required_detections": 3,
+        "stride": 1
+      },
+      "hazard_metrics_confirmed": {
+        "tp": 172,
+        "fp": 0,
+        "fn": 12,
+        "tn": 176,
+        "accuracy": 0.9667,
+        "precision": 1.0,
+        "recall": 0.9348,
+        "f1": 0.9663,
+        "fpr": 0.0
+      },
+      "hazard_metrics_raw": {
+        "tp": 172,
+        "fp": 1,
+        "fn": 12,
+        "tn": 175,
+        "accuracy": 0.9639,
+        "precision": 0.9942,
+        "recall": 0.9348,
+        "f1": 0.9636,
+        "fpr": 0.0057
+      },
+      "fire_metrics_confirmed": {
+        "tp": 95,
+        "fp": 2,
+        "fn": 4,
+        "tn": 259,
+        "accuracy": 0.9833,
+        "precision": 0.9794,
+        "recall": 0.9596,
+        "f1": 0.9694,
+        "fpr": 0.0077
+      },
+      "smoke_metrics_confirmed": {
+        "tp": 163,
+        "fp": 0,
+        "fn": 21,
+        "tn": 176,
+        "accuracy": 0.9417,
+        "precision": 1.0,
+        "recall": 0.8859,
+        "f1": 0.9395,
+        "fpr": 0.0
+      },
+      "glitch_test": {
+        "raw_triggered_on_glitch_frame_84": true,
+        "confirmed_false_alarm_in_phase2": false
+      },
+      "onset_delays": {
+        "smoke_delay_frames": 7,
+        "smoke_delay_seconds": 0.292,
+        "fire_delay_frames": 4,
+        "fire_delay_seconds": 0.167
+      },
+      "performance": {
+        "frames_in_video": 360,
+        "frames_inferred": 360,
+        "wall_time_seconds": 33.35,
+        "effective_stream_fps": 10.8,
+        "mean_inference_ms": 81.14,
+        "median_inference_ms": 78.35,
+        "p95_inference_ms": 103.8,
+        "p99_inference_ms": 165.69,
+        "mean_cpu_percent": 44.5,
+        "peak_ram_mb": 714.1
+      }
+    },
+    {
+      "config": {
+        "conf": 0.4,
+        "frame_window": 5,
+        "required_detections": 3,
+        "stride": 1
+      },
+      "hazard_metrics_confirmed": {
+        "tp": 170,
+        "fp": 0,
+        "fn": 14,
+        "tn": 176,
+        "accuracy": 0.9611,
+        "precision": 1.0,
+        "recall": 0.9239,
+        "f1": 0.9605,
+        "fpr": 0.0
+      },
+      "hazard_metrics_raw": {
+        "tp": 170,
+        "fp": 1,
+        "fn": 14,
+        "tn": 175,
+        "accuracy": 0.9583,
+        "precision": 0.9942,
+        "recall": 0.9239,
+        "f1": 0.9577,
+        "fpr": 0.0057
+      },
+      "fire_metrics_confirmed": {
+        "tp": 95,
+        "fp": 1,
+        "fn": 4,
+        "tn": 260,
+        "accuracy": 0.9861,
+        "precision": 0.9896,
+        "recall": 0.9596,
+        "f1": 0.9744,
+        "fpr": 0.0038
+      },
+      "smoke_metrics_confirmed": {
+        "tp": 160,
+        "fp": 0,
+        "fn": 24,
+        "tn": 176,
+        "accuracy": 0.9333,
+        "precision": 1.0,
+        "recall": 0.8696,
+        "f1": 0.9302,
+        "fpr": 0.0
+      },
+      "glitch_test": {
+        "raw_triggered_on_glitch_frame_84": true,
+        "confirmed_false_alarm_in_phase2": false
+      },
+      "onset_delays": {
+        "smoke_delay_frames": 7,
+        "smoke_delay_seconds": 0.292,
+        "fire_delay_frames": 4,
+        "fire_delay_seconds": 0.167
+      },
+      "performance": {
+        "frames_in_video": 360,
+        "frames_inferred": 360,
+        "wall_time_seconds": 16.65,
+        "effective_stream_fps": 21.63,
+        "mean_inference_ms": 41.88,
+        "median_inference_ms": 42.15,
+        "p95_inference_ms": 54.9,
+        "p99_inference_ms": 58.55,
+        "mean_cpu_percent": 43.5,
+        "peak_ram_mb": 661.2
+      }
+    },
+    {
+      "config": {
+        "conf": 0.5,
+        "frame_window": 5,
+        "required_detections": 3,
+        "stride": 1
+      },
+      "hazard_metrics_confirmed": {
+        "tp": 169,
+        "fp": 0,
+        "fn": 15,
+        "tn": 176,
+        "accuracy": 0.9583,
+        "precision": 1.0,
+        "recall": 0.9185,
+        "f1": 0.9575,
+        "fpr": 0.0
+      },
+      "hazard_metrics_raw": {
+        "tp": 169,
+        "fp": 1,
+        "fn": 15,
+        "tn": 175,
+        "accuracy": 0.9556,
+        "precision": 0.9941,
+        "recall": 0.9185,
+        "f1": 0.9548,
+        "fpr": 0.0057
+      },
+      "fire_metrics_confirmed": {
+        "tp": 95,
+        "fp": 1,
+        "fn": 4,
+        "tn": 260,
+        "accuracy": 0.9861,
+        "precision": 0.9896,
+        "recall": 0.9596,
+        "f1": 0.9744,
+        "fpr": 0.0038
+      },
+      "smoke_metrics_confirmed": {
+        "tp": 157,
+        "fp": 0,
+        "fn": 27,
+        "tn": 176,
+        "accuracy": 0.925,
+        "precision": 1.0,
+        "recall": 0.8533,
+        "f1": 0.9208,
+        "fpr": 0.0
+      },
+      "glitch_test": {
+        "raw_triggered_on_glitch_frame_84": true,
+        "confirmed_false_alarm_in_phase2": false
+      },
+      "onset_delays": {
+        "smoke_delay_frames": 7,
+        "smoke_delay_seconds": 0.292,
+        "fire_delay_frames": 4,
+        "fire_delay_seconds": 0.167
+      },
+      "performance": {
+        "frames_in_video": 360,
+        "frames_inferred": 360,
+        "wall_time_seconds": 25.95,
+        "effective_stream_fps": 13.87,
+        "mean_inference_ms": 66.87,
+        "median_inference_ms": 55.45,
+        "p95_inference_ms": 124.32,
+        "p99_inference_ms": 154.89,
+        "mean_cpu_percent": 53.8,
+        "peak_ram_mb": 659.9
+      }
+    }
+  ],
+  "frame_sampling_benchmark": [
+    {
+      "config": {
+        "conf": 0.25,
+        "frame_window": 5,
+        "required_detections": 3,
+        "stride": 1
+      },
+      "hazard_metrics_confirmed": {
+        "tp": 172,
+        "fp": 0,
+        "fn": 12,
+        "tn": 176,
+        "accuracy": 0.9667,
+        "precision": 1.0,
+        "recall": 0.9348,
+        "f1": 0.9663,
+        "fpr": 0.0
+      },
+      "hazard_metrics_raw": {
+        "tp": 172,
+        "fp": 1,
+        "fn": 12,
+        "tn": 175,
+        "accuracy": 0.9639,
+        "precision": 0.9942,
+        "recall": 0.9348,
+        "f1": 0.9636,
+        "fpr": 0.0057
+      },
+      "fire_metrics_confirmed": {
+        "tp": 95,
+        "fp": 2,
+        "fn": 4,
+        "tn": 259,
+        "accuracy": 0.9833,
+        "precision": 0.9794,
+        "recall": 0.9596,
+        "f1": 0.9694,
+        "fpr": 0.0077
+      },
+      "smoke_metrics_confirmed": {
+        "tp": 163,
+        "fp": 0,
+        "fn": 21,
+        "tn": 176,
+        "accuracy": 0.9417,
+        "precision": 1.0,
+        "recall": 0.8859,
+        "f1": 0.9395,
+        "fpr": 0.0
+      },
+      "glitch_test": {
+        "raw_triggered_on_glitch_frame_84": true,
+        "confirmed_false_alarm_in_phase2": false
+      },
+      "onset_delays": {
+        "smoke_delay_frames": 7,
+        "smoke_delay_seconds": 0.292,
+        "fire_delay_frames": 4,
+        "fire_delay_seconds": 0.167
+      },
+      "performance": {
+        "frames_in_video": 360,
+        "frames_inferred": 360,
+        "wall_time_seconds": 33.35,
+        "effective_stream_fps": 10.8,
+        "mean_inference_ms": 81.14,
+        "median_inference_ms": 78.35,
+        "p95_inference_ms": 103.8,
+        "p99_inference_ms": 165.69,
+        "mean_cpu_percent": 44.5,
+        "peak_ram_mb": 714.1
+      }
+    },
+    {
+      "config": {
+        "conf": 0.25,
+        "frame_window": 5,
+        "required_detections": 3,
+        "stride": 2
+      },
+      "hazard_metrics_confirmed": {
+        "tp": 170,
+        "fp": 2,
+        "fn": 14,
+        "tn": 174,
+        "accuracy": 0.9556,
+        "precision": 0.9884,
+        "recall": 0.9239,
+        "f1": 0.9551,
+        "fpr": 0.0114
+      },
+      "hazard_metrics_raw": {
+        "tp": 172,
+        "fp": 2,
+        "fn": 12,
+        "tn": 174,
+        "accuracy": 0.9611,
+        "precision": 0.9885,
+        "recall": 0.9348,
+        "f1": 0.9609,
+        "fpr": 0.0114
+      },
+      "fire_metrics_confirmed": {
+        "tp": 93,
+        "fp": 5,
+        "fn": 6,
+        "tn": 256,
+        "accuracy": 0.9694,
+        "precision": 0.949,
+        "recall": 0.9394,
+        "f1": 0.9442,
+        "fpr": 0.0192
+      },
+      "smoke_metrics_confirmed": {
+        "tp": 162,
+        "fp": 0,
+        "fn": 22,
+        "tn": 176,
+        "accuracy": 0.9389,
+        "precision": 1.0,
+        "recall": 0.8804,
+        "f1": 0.9364,
+        "fpr": 0.0
+      },
+      "glitch_test": {
+        "raw_triggered_on_glitch_frame_84": true,
+        "confirmed_false_alarm_in_phase2": false
+      },
+      "onset_delays": {
+        "smoke_delay_frames": 10,
+        "smoke_delay_seconds": 0.417,
+        "fire_delay_frames": 6,
+        "fire_delay_seconds": 0.25
+      },
+      "performance": {
+        "frames_in_video": 360,
+        "frames_inferred": 180,
+        "wall_time_seconds": 14.28,
+        "effective_stream_fps": 25.2,
+        "mean_inference_ms": 70.55,
+        "median_inference_ms": 66.85,
+        "p95_inference_ms": 93.5,
+        "p99_inference_ms": 105.63,
+        "mean_cpu_percent": 55.3,
+        "peak_ram_mb": 673.1
+      }
+    },
+    {
+      "config": {
+        "conf": 0.25,
+        "frame_window": 5,
+        "required_detections": 3,
+        "stride": 3
+      },
+      "hazard_metrics_confirmed": {
+        "tp": 167,
+        "fp": 4,
+        "fn": 17,
+        "tn": 172,
+        "accuracy": 0.9417,
+        "precision": 0.9766,
+        "recall": 0.9076,
+        "f1": 0.9408,
+        "fpr": 0.0227
+      },
+      "hazard_metrics_raw": {
+        "tp": 171,
+        "fp": 3,
+        "fn": 13,
+        "tn": 173,
+        "accuracy": 0.9556,
+        "precision": 0.9828,
+        "recall": 0.9293,
+        "f1": 0.9553,
+        "fpr": 0.017
+      },
+      "fire_metrics_confirmed": {
+        "tp": 89,
+        "fp": 7,
+        "fn": 10,
+        "tn": 254,
+        "accuracy": 0.9528,
+        "precision": 0.9271,
+        "recall": 0.899,
+        "f1": 0.9128,
+        "fpr": 0.0268
+      },
+      "smoke_metrics_confirmed": {
+        "tp": 162,
+        "fp": 0,
+        "fn": 22,
+        "tn": 176,
+        "accuracy": 0.9389,
+        "precision": 1.0,
+        "recall": 0.8804,
+        "f1": 0.9364,
+        "fpr": 0.0
+      },
+      "glitch_test": {
+        "raw_triggered_on_glitch_frame_84": true,
+        "confirmed_false_alarm_in_phase2": false
+      },
+      "onset_delays": {
+        "smoke_delay_frames": 11,
+        "smoke_delay_seconds": 0.458,
+        "fire_delay_frames": 10,
+        "fire_delay_seconds": 0.417
+      },
+      "performance": {
+        "frames_in_video": 360,
+        "frames_inferred": 120,
+        "wall_time_seconds": 7.26,
+        "effective_stream_fps": 49.6,
+        "mean_inference_ms": 49.97,
+        "median_inference_ms": 50.25,
+        "p95_inference_ms": 62.12,
+        "p99_inference_ms": 76.69,
+        "mean_cpu_percent": 45.8,
+        "peak_ram_mb": 670.3
+      }
+    }
+  ]
+}
