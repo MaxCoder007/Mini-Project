@@ -1,0 +1,605 @@
+const state = {
+  catalog: [],
+  workspace: [],
+  events: [],
+  samples: { images: [], videos: [] },
+  activeTab: "image",
+  activeVideoJobId: null,
+  activeWs: null,
+  webcamStream: null,
+  webcamTimer: null,
+};
+
+const $ = (id) => document.getElementById(id);
+
+function playAlertBeep() {
+  if (!$("sound-toggle").checked) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(760, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(520, ctx.currentTime + 0.18);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.24);
+  } catch (_) {}
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || "Request failed");
+  return data;
+}
+
+// ------------------------------------------------------------
+// Workspace & Model Catalog Rendering
+// ------------------------------------------------------------
+async function refreshCatalogAndWorkspace() {
+  const data = await api("/api/catalog");
+  state.catalog = data.catalog;
+  state.workspace = data.workspace;
+  renderWorkspaceModels();
+  renderCatalogGrid();
+  const activeCount = state.workspace.filter((m) => m.enabled).length;
+  $("stat-active-models").textContent = activeCount;
+}
+
+function renderWorkspaceModels() {
+  const container = $("workspace-models-list");
+  if (!state.workspace.length) {
+    container.innerHTML = `<div class="empty-note">No models added yet. Click <strong>＋ Add</strong> to select a model (e.g. <em>Water Bottle Cap Inspector</em>).</div>`;
+    return;
+  }
+
+  container.innerHTML = "";
+  for (const m of state.workspace) {
+    const card = document.createElement("div");
+    card.className = `model-card ${m.enabled ? "" : "disabled"}`;
+
+    const negSet = new Set(m.negative_classes || []);
+    const pillsHtml = (m.classes || [])
+      .map((cls) => {
+        const isNeg = negSet.has(cls);
+        return `<span class="class-pill ${isNeg ? "is-negative" : ""}" data-mid="${m.model_id}" data-cls="${cls}" title="Click to toggle Negative Alert trigger">${isNeg ? "⚠ " : ""}${cls}</span>`;
+      })
+      .join("");
+
+    card.innerHTML = `
+      <div class="model-card-top">
+        <div>
+          <div class="model-title">${m.name}</div>
+          <span class="role-tag">${m.role}</span>
+        </div>
+        <div class="model-actions">
+          <label class="switch" title="Enable/Disable model">
+            <input type="checkbox" ${m.enabled ? "checked" : ""} data-toggle-mid="${m.model_id}" />
+            <span class="slider"></span>
+          </label>
+          <button class="btn-remove" data-remove-mid="${m.model_id}" title="Remove from workspace">✕</button>
+        </div>
+      </div>
+      <div class="conf-row">
+        <span>Conf: <strong id="conf-val-${m.model_id}">${Number(m.conf_threshold).toFixed(2)}</strong></span>
+        <input type="range" min="0.05" max="0.90" step="0.05" value="${m.conf_threshold}" data-conf-mid="${m.model_id}" />
+      </div>
+      <div class="class-pills-label">Classes (Red = Triggers Agent Alert)</div>
+      <div class="class-pills">${pillsHtml}</div>
+    `;
+    container.appendChild(card);
+  }
+
+  container.querySelectorAll("[data-toggle-mid]").forEach((el) => {
+    el.addEventListener("change", async (e) => {
+      await api("/api/workspace/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model_id: e.target.dataset.toggleMid, enabled: e.target.checked }),
+      });
+      await refreshCatalogAndWorkspace();
+    });
+  });
+
+  container.querySelectorAll("[data-remove-mid]").forEach((el) => {
+    el.addEventListener("click", async (e) => {
+      await api("/api/workspace/remove", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model_id: e.target.dataset.removeMid }),
+      });
+      await refreshCatalogAndWorkspace();
+    });
+  });
+
+  container.querySelectorAll("[data-conf-mid]").forEach((el) => {
+    el.addEventListener("input", (e) => {
+      $(`conf-val-${e.target.dataset.confMid}`).textContent = Number(e.target.value).toFixed(2);
+    });
+    el.addEventListener("change", async (e) => {
+      await api("/api/workspace/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model_id: e.target.dataset.confMid, conf_threshold: parseFloat(e.target.value) }),
+      });
+      await refreshCatalogAndWorkspace();
+    });
+  });
+
+  container.querySelectorAll(".class-pill").forEach((pill) => {
+    pill.addEventListener("click", async () => {
+      const mid = pill.dataset.mid;
+      const cls = pill.dataset.cls;
+      const spec = state.workspace.find((x) => x.model_id === mid);
+      if (!spec) return;
+      const currentNeg = new Set(spec.negative_classes || []);
+      if (currentNeg.has(cls)) currentNeg.delete(cls);
+      else currentNeg.add(cls);
+      await api("/api/workspace/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model_id: mid, negative_classes: Array.from(currentNeg) }),
+      });
+      await refreshCatalogAndWorkspace();
+    });
+  });
+}
+
+function renderCatalogGrid() {
+  const query = ($("catalog-search").value || "").toLowerCase().trim();
+  const grid = $("catalog-grid");
+  grid.innerHTML = "";
+
+  const filtered = state.catalog.filter((m) => {
+    if (!query) return true;
+    const blob = `${m.model_id} ${m.name} ${m.role} ${m.description} ${(m.classes || []).join(" ")}`.toLowerCase();
+    return blob.includes(query);
+  });
+
+  for (const m of filtered) {
+    const card = document.createElement("div");
+    card.className = "catalog-card";
+    const negPreview = (m.negative_classes || []).length
+      ? `Negative triggers: <strong>${m.negative_classes.join(", ")}</strong>`
+      : "No default negative triggers (customizable)";
+
+    card.innerHTML = `
+      <div>
+        <span class="role-tag">${m.role}</span>
+        <h4>${m.name}</h4>
+        <p>${m.description}</p>
+        <p style="margin-top:6px;font-size:11px;color:#fca5a5;">${negPreview}</p>
+      </div>
+      <div>
+        ${
+          m.in_workspace
+            ? `<button class="btn btn-sm btn-secondary" style="width:100%" data-cat-remove="${m.model_id}">✓ Added to Main Interface (Remove)</button>`
+            : `<button class="btn btn-sm btn-primary" style="width:100%" data-cat-add="${m.model_id}">＋ Add to Main Interface</button>`
+        }
+      </div>
+    `;
+    grid.appendChild(card);
+  }
+
+  grid.querySelectorAll("[data-cat-add]").forEach((b) => {
+    b.addEventListener("click", async () => {
+      await api("/api/workspace/add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model_id: b.dataset.catAdd }),
+      });
+      await refreshCatalogAndWorkspace();
+    });
+  });
+
+  grid.querySelectorAll("[data-cat-remove]").forEach((b) => {
+    b.addEventListener("click", async () => {
+      await api("/api/workspace/remove", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model_id: b.dataset.catRemove }),
+      });
+      await refreshCatalogAndWorkspace();
+    });
+  });
+}
+
+// ------------------------------------------------------------
+// Agent Sequences, Pop-ups & Results Rendering
+// ------------------------------------------------------------
+function showPopupAlert(alertObj) {
+  playAlertBeep();
+  const container = $("popup-container");
+  const toast = document.createElement("div");
+  toast.className = "popup-toast";
+  toast.innerHTML = `
+    <div class="popup-top">
+      <span class="popup-badge">⚠ NEGATIVE CLASS · ${alertObj.severity}</span>
+      <button class="btn-icon" style="font-size:14px;">✕</button>
+    </div>
+    <div class="popup-title">${alertObj.negative_class} detected (${(alertObj.confidence * 100).toFixed(1)}%)</div>
+    <div class="popup-desc">
+      <strong>${alertObj.model_name}</strong> (${alertObj.role})<br/>
+      ${alertObj.recommendation}
+    </div>
+    <div class="popup-foot">
+      <span>${alertObj.timestamp}</span>
+      ${alertObj.evidence_url ? `<button class="agent-ev-btn" style="margin:0">View Evidence</button>` : ""}
+    </div>
+  `;
+
+  toast.querySelector(".btn-icon").addEventListener("click", () => toast.remove());
+  const evBtn = toast.querySelector(".agent-ev-btn");
+  if (evBtn) {
+    evBtn.addEventListener("click", () => openEvidenceModal(alertObj));
+  }
+
+  container.prepend(toast);
+  while (container.children.length > 4) {
+    container.lastElementChild.remove();
+  }
+  setTimeout(() => {
+    if (toast.isConnected) toast.remove();
+  }, 9000);
+}
+
+function appendAgentSequence(messages, clearFirst = false) {
+  const feed = $("agent-sequence-feed");
+  if (clearFirst || feed.querySelector(".empty-note")) {
+    feed.innerHTML = "";
+  }
+  for (const msg of messages) {
+    const el = document.createElement("div");
+    el.className = `agent-msg level-${msg.level || "info"}`;
+    el.innerHTML = `
+      <div class="agent-msg-head">
+        <span class="agent-step">AGENT • ${msg.step}</span>
+        <span class="agent-time">${msg.timestamp}</span>
+      </div>
+      <div class="agent-msg-title">${msg.title}</div>
+      <div class="agent-msg-body">${msg.text}</div>
+      ${msg.evidence_url ? `<button class="agent-ev-btn">🔍 Inspect Evidence Snapshot</button>` : ""}
+    `;
+    const evBtn = el.querySelector(".agent-ev-btn");
+    if (evBtn) {
+      evBtn.addEventListener("click", () =>
+        openEvidenceModal({
+          negative_class: msg.title,
+          model_name: "Agent Evidence",
+          evidence_url: msg.evidence_url,
+          recommendation: msg.text,
+        })
+      );
+    }
+    feed.appendChild(el);
+  }
+  while (feed.children.length > 80) {
+    feed.firstElementChild.remove();
+  }
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function renderInferencePayload(payload, appendSeq = false) {
+  $("viewport-placeholder").classList.add("hidden");
+  const img = $("annotated-output");
+  img.src = payload.annotated_b64;
+  img.classList.remove("hidden");
+
+  $("stat-latency").textContent = `${payload.total_latency_ms} ms`;
+
+  const badge = $("stage-status-badge");
+  if (payload.status === "NEGATIVE_DETECTED") {
+    badge.className = "stage-badge badge-alert";
+    badge.textContent = `ALERT · ${(payload.negative_hits || []).length || payload.popup_alerts.length} NEGATIVE`;
+  } else if (payload.status === "CLEAN") {
+    badge.className = "stage-badge badge-clean";
+    badge.textContent = "ALL CLEAR";
+  } else {
+    badge.className = "stage-badge badge-idle";
+    badge.textContent = payload.status;
+  }
+
+  // Model summary strip
+  const strip = $("model-results-strip");
+  strip.innerHTML = "";
+  for (const ms of payload.model_summaries || []) {
+    const chip = document.createElement("div");
+    chip.className = `result-chip ${ms.negative_count > 0 ? "has-neg" : ""}`;
+    const countsTxt = Object.entries(ms.class_counts || {})
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(", ") || "0 detections";
+    chip.innerHTML = `
+      <div class="result-chip-title">${ms.model_name} (${ms.latency_ms}ms)</div>
+      <div class="result-chip-meta">${countsTxt}</div>
+    `;
+    strip.appendChild(chip);
+  }
+
+  appendAgentSequence(payload.agent_messages || [], !appendSeq);
+
+  if ((payload.popup_alerts || []).length > 0) {
+    for (const al of payload.popup_alerts) {
+      showPopupAlert(al);
+    }
+    refreshIncidentHistory();
+  }
+}
+
+async function refreshIncidentHistory() {
+  const data = await api("/api/events?limit=40");
+  state.events = data.events || [];
+  $("stat-alert-count").textContent = state.events.length;
+
+  const feed = $("agent-history-feed");
+  if (!state.events.length) {
+    feed.innerHTML = `<div class="empty-note">No negative incidents logged yet.</div>`;
+    return;
+  }
+  feed.innerHTML = "";
+  for (const ev of state.events) {
+    const el = document.createElement("div");
+    el.className = "agent-msg level-alert";
+    el.innerHTML = `
+      <div class="agent-msg-head">
+        <span class="agent-step">${ev.role} · ${ev.severity}</span>
+        <span class="agent-time">${ev.timestamp}</span>
+      </div>
+      <div class="agent-msg-title">${ev.negative_class} (${(ev.confidence * 100).toFixed(1)}%) — ${ev.model_name}</div>
+      <div class="agent-msg-body">${ev.recommendation}</div>
+      ${ev.evidence_url ? `<button class="agent-ev-btn">🔍 View Evidence</button>` : ""}
+    `;
+    const btn = el.querySelector(".agent-ev-btn");
+    if (btn) btn.addEventListener("click", () => openEvidenceModal(ev));
+    feed.appendChild(el);
+  }
+}
+
+function openEvidenceModal(ev) {
+  $("evidence-modal-title").textContent = `${ev.negative_class} — ${ev.model_name}`;
+  $("evidence-modal-img").src = ev.evidence_url;
+  $("evidence-modal-meta").textContent = ev.recommendation || "";
+  $("evidence-modal").classList.remove("hidden");
+}
+
+// ------------------------------------------------------------
+// Samples & Direct Input Handlers
+// ------------------------------------------------------------
+async function loadSamples() {
+  const data = await api("/api/samples");
+  state.samples = data;
+
+  const imgSel = $("sample-image-select");
+  imgSel.innerHTML = (data.images || []).map((s) => `<option value="${s.path}">${s.label}</option>`).join("");
+
+  const vidSel = $("sample-video-select");
+  vidSel.innerHTML = (data.videos || []).map((s) => `<option value="${s.path}">${s.label}</option>`).join("");
+}
+
+async function runImageInspection({ file = null, samplePath = null }) {
+  const form = new FormData();
+  if (file) form.append("file", file);
+  else if (samplePath) form.append("sample_path", samplePath);
+  else return alert("Please select or upload an image first.");
+
+  $("stage-status-badge").className = "stage-badge badge-idle";
+  $("stage-status-badge").textContent = "PROCESSING...";
+  const res = await api("/api/infer/image", { method: "POST", body: form });
+  renderInferencePayload(res, false);
+}
+
+async function runVideoStream({ file = null, samplePath = null }) {
+  stopVideoStream();
+  const form = new FormData();
+  if (file) form.append("file", file);
+  else if (samplePath) form.append("sample_path", samplePath);
+  else return alert("Please select or upload a video first.");
+  form.append("stride", $("video-stride").value);
+
+  const job = await api("/api/infer/video", { method: "POST", body: form });
+  state.activeVideoJobId = job.job_id;
+
+  $("btn-stop-video").classList.remove("hidden");
+  $("video-progress-wrap").classList.remove("hidden");
+  $("video-progress-fill").style.width = "0%";
+  $("video-progress-text").textContent = "0%";
+  $("agent-sequence-feed").innerHTML = "";
+
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const ws = new WebSocket(`${proto}://${location.host}/ws/video/${job.job_id}`);
+  state.activeWs = ws;
+
+  ws.onmessage = (evt) => {
+    const msg = JSON.parse(evt.data);
+    if (msg.type === "frame") {
+      $("video-progress-fill").style.width = `${msg.progress}%`;
+      $("video-progress-text").textContent = `${msg.progress}% (${msg.frame_index}/${msg.total_frames})`;
+      renderInferencePayload(msg, true);
+    } else if (msg.type === "completed") {
+      $("btn-stop-video").classList.add("hidden");
+      state.activeVideoJobId = null;
+    } else if (msg.type === "error") {
+      alert(msg.detail);
+      $("btn-stop-video").classList.add("hidden");
+    }
+  };
+  ws.onclose = () => {
+    $("btn-stop-video").classList.add("hidden");
+  };
+}
+
+async function stopVideoStream() {
+  if (state.activeVideoJobId) {
+    try {
+      await api(`/api/video/stop/${state.activeVideoJobId}`, { method: "POST" });
+    } catch (_) {}
+    state.activeVideoJobId = null;
+  }
+  if (state.activeWs) {
+    state.activeWs.close();
+    state.activeWs = null;
+  }
+  $("btn-stop-video").classList.add("hidden");
+}
+
+async function startWebcam() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+    state.webcamStream = stream;
+    const vid = $("webcam-video");
+    vid.srcObject = stream;
+    $("btn-snap-webcam").disabled = false;
+    $("btn-stop-webcam").classList.remove("hidden");
+    $("btn-start-webcam").classList.add("hidden");
+  } catch (err) {
+    alert("Webcam unavailable: " + err.message);
+  }
+}
+
+async function inspectWebcamSnapshot() {
+  const vid = $("webcam-video");
+  if (!state.webcamStream || !vid.videoWidth) return;
+  const canvas = $("webcam-canvas");
+  canvas.width = vid.videoWidth;
+  canvas.height = vid.videoHeight;
+  canvas.getContext("2d").drawImage(vid, 0, 0);
+  const b64 = canvas.toDataURL("image/jpeg", 0.85);
+  const res = await api("/api/infer/webcam", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ image_b64: b64 }),
+  });
+  renderInferencePayload(res, false);
+}
+
+function stopWebcam() {
+  if (state.webcamTimer) {
+    clearInterval(state.webcamTimer);
+    state.webcamTimer = null;
+  }
+  $("webcam-auto-toggle").checked = false;
+  if (state.webcamStream) {
+    state.webcamStream.getTracks().forEach((t) => t.stop());
+    state.webcamStream = null;
+  }
+  $("btn-snap-webcam").disabled = true;
+  $("btn-stop-webcam").classList.add("hidden");
+  $("btn-start-webcam").classList.remove("hidden");
+}
+
+// ------------------------------------------------------------
+// Wire Events & Init
+// ------------------------------------------------------------
+document.addEventListener("DOMContentLoaded", async () => {
+  // Input tabs
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const target = btn.dataset.tab;
+      ["image", "video", "webcam"].forEach((t) => $(`tab-${t}`).classList.toggle("hidden", t !== target));
+      state.activeTab = target;
+    });
+  });
+
+  // Agent feed tabs
+  document.querySelectorAll(".agent-tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".agent-tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const t = btn.dataset.atab;
+      $("agent-sequence-feed").classList.toggle("hidden", t !== "sequence");
+      $("agent-history-feed").classList.toggle("hidden", t !== "history");
+    });
+  });
+
+  // File label updates
+  $("image-file-input").addEventListener("change", (e) => {
+    if (e.target.files[0]) $("image-file-label").textContent = `📄 ${e.target.files[0].name}`;
+  });
+  $("video-file-input").addEventListener("change", (e) => {
+    if (e.target.files[0]) $("video-file-label").textContent = `🎬 ${e.target.files[0].name}`;
+  });
+
+  // Run buttons
+  $("btn-run-image").addEventListener("click", () => runImageInspection({ file: $("image-file-input").files[0] }));
+  $("btn-run-sample-image").addEventListener("click", () => runImageInspection({ samplePath: $("sample-image-select").value }));
+  $("btn-run-video").addEventListener("click", () => runVideoStream({ file: $("video-file-input").files[0] }));
+  $("btn-run-sample-video").addEventListener("click", () => runVideoStream({ samplePath: $("sample-video-select").value }));
+  $("btn-stop-video").addEventListener("click", stopVideoStream);
+
+  // Webcam
+  $("btn-start-webcam").addEventListener("click", startWebcam);
+  $("btn-snap-webcam").addEventListener("click", inspectWebcamSnapshot);
+  $("btn-stop-webcam").addEventListener("click", stopWebcam);
+  $("webcam-auto-toggle").addEventListener("change", (e) => {
+    if (e.target.checked) {
+      state.webcamTimer = setInterval(inspectWebcamSnapshot, 1500);
+    } else if (state.webcamTimer) {
+      clearInterval(state.webcamTimer);
+      state.webcamTimer = null;
+    }
+  });
+
+  // Catalog modal
+  const openCatalog = () => $("catalog-modal").classList.remove("hidden");
+  $("btn-open-catalog").addEventListener("click", openCatalog);
+  $("btn-add-inline").addEventListener("click", openCatalog);
+  $("btn-close-catalog").addEventListener("click", () => $("catalog-modal").classList.add("hidden"));
+  $("catalog-search").addEventListener("input", renderCatalogGrid);
+
+  // Custom model registration
+  $("btn-register-custom").addEventListener("click", async () => {
+    const name = $("custom-name").value.trim();
+    const role = $("custom-role").value.trim() || "Custom Inspector";
+    const pathVal = $("custom-path").value.trim();
+    const negVal = $("custom-neg").value.trim();
+    const fileVal = $("custom-pt-file").files[0];
+
+    if (!name) {
+      $("custom-status").textContent = "Please enter a Display Name.";
+      return;
+    }
+    $("custom-status").textContent = "Registering and inspecting model classes...";
+
+    try {
+      if (fileVal) {
+        const form = new FormData();
+        form.append("file", fileVal);
+        form.append("name", name);
+        form.append("role", role);
+        form.append("negative_classes", negVal);
+        await api("/api/models/upload", { method: "POST", body: form });
+      } else if (pathVal) {
+        const negList = negVal ? negVal.split(",").map((s) => s.trim()).filter(Boolean) : null;
+        await api("/api/models/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, role, model_path: pathVal, negative_classes: negList }),
+        });
+      } else {
+        $("custom-status").textContent = "Provide a local .pt path or upload a .pt file.";
+        return;
+      }
+      $("custom-status").textContent = `✓ '${name}' added to Main Interface!`;
+      await refreshCatalogAndWorkspace();
+    } catch (err) {
+      $("custom-status").textContent = `Error: ${err.message}`;
+    }
+  });
+
+  // Clear button
+  $("btn-clear-agent").addEventListener("click", async () => {
+    $("agent-sequence-feed").innerHTML = `<div class="empty-note">Agent sequence cleared.</div>`;
+    await api("/api/events/clear", { method: "POST" });
+    await refreshIncidentHistory();
+  });
+
+  // Evidence modal close
+  $("btn-close-evidence").addEventListener("click", () => $("evidence-modal").classList.add("hidden"));
+
+  await Promise.all([refreshCatalogAndWorkspace(), loadSamples(), refreshIncidentHistory()]);
+});

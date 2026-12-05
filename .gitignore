@@ -53,3 +53,8 @@ Dhanush_model/output*/labels/
 *.swp
 .DS_Store
 Thumbs.db
+
+# UI runtime artifacts
+platform_ui/evidence/
+platform_ui/uploads/
+platform_ui/events/
