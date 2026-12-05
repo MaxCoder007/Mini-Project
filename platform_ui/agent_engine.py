@@ -265,15 +265,16 @@ class VisionAgentOrchestrator:
                 "total_latency_ms": 0.0,
             }
 
-        frame_tag = f" (Frame #{frame_index})" if frame_index is not None else ""
-        model_list_str = ", ".join(f"{s.name} [{s.role}]" for s in active_specs)
+        frame_tag = f" (frame #{frame_index})" if frame_index is not None else ""
+        model_list_str = ", ".join(f"{s.name}" for s in active_specs)
         agent_messages.append(
             {
                 "id": uuid4().hex[:8],
                 "step": "PLANNER",
+                "step_label": "Getting Ready",
                 "level": "info",
-                "title": f"Routing Input{frame_tag}",
-                "text": f"Activating {len(active_specs)} specialist model(s) on '{source_name}': {model_list_str}.",
+                "title": f"Looking at '{source_name}'{frame_tag}",
+                "text": f"I'm checking this with {len(active_specs)} active watcher(s): {model_list_str}.",
                 "timestamp": ts_str,
             }
         )
@@ -294,15 +295,20 @@ class VisionAgentOrchestrator:
                 cls_counts: Dict[str, int] = {}
                 for d in res["detections"]:
                     cls_counts[d["class_name"]] = cls_counts.get(d["class_name"], 0) + 1
-                summary_str = ", ".join(f"{k}: {v}" for k, v in cls_counts.items()) or "No objects detected"
+                summary_str = ", ".join(f"{v}× {k}" for k, v in cls_counts.items()) or "nothing matching the watchlist"
 
                 agent_messages.append(
                     {
                         "id": uuid4().hex[:8],
                         "step": "PERCEPTION",
+                        "step_label": "What I Saw",
                         "level": "alert" if neg_count > 0 else "ok",
-                        "title": f"{spec.name} ({res['latency_ms']:.1f} ms)",
-                        "text": f"Detected [{summary_str}] — {neg_count} negative trigger(s).",
+                        "title": f"{spec.name} finished in {res['latency_ms']:.0f} ms",
+                        "text": (
+                            f"I spotted {summary_str} — and {neg_count} of those need your attention."
+                            if neg_count > 0
+                            else f"I spotted {summary_str}. Everything from this check looks fine."
+                        ),
                         "timestamp": ts_str,
                     }
                 )
@@ -350,14 +356,15 @@ class VisionAgentOrchestrator:
                     grouped[key] = dict(hit)
                 grouped[key]["count"] = grouped.get(key, {}).get("count", 0) + 1
 
-            neg_labels = ", ".join(f"{v['class_name']} ({v['count']}x)" for v in grouped.values())
+            neg_labels = ", ".join(f"{v['count']}× {v['class_name']}" for v in grouped.values())
             agent_messages.append(
                 {
                     "id": uuid4().hex[:8],
                     "step": "EVALUATOR",
+                    "step_label": "Issue Found",
                     "level": "alert",
-                    "title": f"Negative Class Policy Triggered ({len(all_negatives)} hit(s))",
-                    "text": f"Flagged negative classes: {neg_labels}. Escalating to incident dispatcher.",
+                    "title": f"Hold on — I caught {len(all_negatives)} concern(s)",
+                    "text": f"I found {neg_labels}, which is on your alert list. Preparing a heads-up for your team.",
                     "timestamp": ts_str,
                 }
             )
@@ -391,9 +398,10 @@ class VisionAgentOrchestrator:
                 {
                     "id": uuid4().hex[:8],
                     "step": "ALERT_DISPATCH",
+                    "step_label": "Heads Up Sent",
                     "level": "alert",
-                    "title": f"Dispatched {len(popup_alerts)} Pop-up Alert(s)",
-                    "text": f"Pop-up notification sent and evidence archived ({evidence_url or 'memory'}).",
+                    "title": f"Sent {len(popup_alerts)} alert notification(s)",
+                    "text": "I popped up an alert on your screen and saved a snapshot so you can review it anytime.",
                     "evidence_url": evidence_url,
                     "timestamp": ts_str,
                 }
@@ -402,9 +410,10 @@ class VisionAgentOrchestrator:
                 {
                     "id": uuid4().hex[:8],
                     "step": "RECOMMENDATION",
+                    "step_label": "Suggested Next Step",
                     "level": "warn",
-                    "title": "Recommended Operator Action",
-                    "text": " | ".join(recommendations),
+                    "title": "Here's what I recommend",
+                    "text": " • ".join(recommendations),
                     "timestamp": ts_str,
                 }
             )
@@ -414,9 +423,10 @@ class VisionAgentOrchestrator:
                 {
                     "id": uuid4().hex[:8],
                     "step": "EVALUATOR",
+                    "step_label": "All Clear",
                     "level": "ok",
-                    "title": "All Checks Nominal",
-                    "text": f"No negative classes triggered across {len(active_specs)} active model(s).",
+                    "title": "Everything looks good!",
+                    "text": f"I checked across {len(active_specs)} active watcher(s) and didn't spot any issues.",
                     "timestamp": ts_str,
                 }
             )

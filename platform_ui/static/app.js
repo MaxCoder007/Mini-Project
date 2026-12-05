@@ -12,21 +12,30 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 
+const STEP_LABELS = {
+  PLANNER: "Getting Ready",
+  PERCEPTION: "What I Saw",
+  EVALUATOR: "Check Result",
+  ALERT_DISPATCH: "Heads Up Sent",
+  RECOMMENDATION: "Suggested Next Step",
+  ERROR: "Something Went Wrong",
+};
+
 function playAlertBeep() {
   if (!$("sound-toggle").checked) return;
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(760, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(520, ctx.currentTime + 0.18);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(660, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(520, ctx.currentTime + 0.16);
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start();
-    osc.stop(ctx.currentTime + 0.24);
+    osc.stop(ctx.currentTime + 0.22);
   } catch (_) {}
 }
 
@@ -38,7 +47,7 @@ async function api(url, opts = {}) {
 }
 
 // ------------------------------------------------------------
-// Workspace & Model Catalog Rendering
+// Active Watchers & Model Catalog
 // ------------------------------------------------------------
 async function refreshCatalogAndWorkspace() {
   const data = await api("/api/catalog");
@@ -53,7 +62,7 @@ async function refreshCatalogAndWorkspace() {
 function renderWorkspaceModels() {
   const container = $("workspace-models-list");
   if (!state.workspace.length) {
-    container.innerHTML = `<div class="empty-note">No models added yet. Click <strong>＋ Add</strong> to select a model (e.g. <em>Water Bottle Cap Inspector</em>).</div>`;
+    container.innerHTML = `<div class="empty-note">You don't have any active watchers yet. Click <strong>＋ Add</strong> to pick one (like <em>Water Bottle Cap Inspector</em>).</div>`;
     return;
   }
 
@@ -66,7 +75,7 @@ function renderWorkspaceModels() {
     const pillsHtml = (m.classes || [])
       .map((cls) => {
         const isNeg = negSet.has(cls);
-        return `<span class="class-pill ${isNeg ? "is-negative" : ""}" data-mid="${m.model_id}" data-cls="${cls}" title="Click to toggle Negative Alert trigger">${isNeg ? "⚠ " : ""}${cls}</span>`;
+        return `<span class="class-pill ${isNeg ? "is-negative" : ""}" data-mid="${m.model_id}" data-cls="${cls}" title="Click to toggle alert when spotted">${isNeg ? "🔔 " : ""}${cls}</span>`;
       })
       .join("");
 
@@ -77,7 +86,7 @@ function renderWorkspaceModels() {
           <span class="role-tag">${m.role}</span>
         </div>
         <div class="model-actions">
-          <label class="switch" title="Enable/Disable model">
+          <label class="switch" title="Turn this watcher on or off">
             <input type="checkbox" ${m.enabled ? "checked" : ""} data-toggle-mid="${m.model_id}" />
             <span class="slider"></span>
           </label>
@@ -85,10 +94,10 @@ function renderWorkspaceModels() {
         </div>
       </div>
       <div class="conf-row">
-        <span>Conf: <strong id="conf-val-${m.model_id}">${Number(m.conf_threshold).toFixed(2)}</strong></span>
+        <span>Sensitivity: <strong id="conf-val-${m.model_id}">${Math.round(Number(m.conf_threshold) * 100)}%</strong></span>
         <input type="range" min="0.05" max="0.90" step="0.05" value="${m.conf_threshold}" data-conf-mid="${m.model_id}" />
       </div>
-      <div class="class-pills-label">Classes (Red = Triggers Agent Alert)</div>
+      <div class="class-pills-label">Alert me if Iris spots:</div>
       <div class="class-pills">${pillsHtml}</div>
     `;
     container.appendChild(card);
@@ -118,7 +127,7 @@ function renderWorkspaceModels() {
 
   container.querySelectorAll("[data-conf-mid]").forEach((el) => {
     el.addEventListener("input", (e) => {
-      $(`conf-val-${e.target.dataset.confMid}`).textContent = Number(e.target.value).toFixed(2);
+      $(`conf-val-${e.target.dataset.confMid}`).textContent = `${Math.round(Number(e.target.value) * 100)}%`;
     });
     el.addEventListener("change", async (e) => {
       await api("/api/workspace/update", {
@@ -164,20 +173,20 @@ function renderCatalogGrid() {
     const card = document.createElement("div");
     card.className = "catalog-card";
     const negPreview = (m.negative_classes || []).length
-      ? `Negative triggers: <strong>${m.negative_classes.join(", ")}</strong>`
-      : "No default negative triggers (customizable)";
+      ? `Alerts on: <strong>${m.negative_classes.join(", ")}</strong>`
+      : "No alerts set yet (you can click any label after adding)";
 
     card.innerHTML = `
       <div>
         <span class="role-tag">${m.role}</span>
         <h4>${m.name}</h4>
         <p>${m.description}</p>
-        <p style="margin-top:6px;font-size:11px;color:#fca5a5;">${negPreview}</p>
+        <p style="margin-top:7px;font-size:11.5px;color:#be123c;">${negPreview}</p>
       </div>
       <div>
         ${
           m.in_workspace
-            ? `<button class="btn btn-sm btn-secondary" style="width:100%" data-cat-remove="${m.model_id}">✓ Added to Main Interface (Remove)</button>`
+            ? `<button class="btn btn-sm btn-secondary" style="width:100%" data-cat-remove="${m.model_id}">✓ Added (Click to Remove)</button>`
             : `<button class="btn btn-sm btn-primary" style="width:100%" data-cat-add="${m.model_id}">＋ Add to Main Interface</button>`
         }
       </div>
@@ -209,7 +218,7 @@ function renderCatalogGrid() {
 }
 
 // ------------------------------------------------------------
-// Agent Sequences, Pop-ups & Results Rendering
+// Conversational Agent Bubbles & Friendly Pop-up Cards
 // ------------------------------------------------------------
 function showPopupAlert(alertObj) {
   playAlertBeep();
@@ -218,17 +227,17 @@ function showPopupAlert(alertObj) {
   toast.className = "popup-toast";
   toast.innerHTML = `
     <div class="popup-top">
-      <span class="popup-badge">⚠ NEGATIVE CLASS · ${alertObj.severity}</span>
-      <button class="btn-icon" style="font-size:14px;">✕</button>
+      <span class="popup-badge">🔔 Heads Up · ${alertObj.severity} Priority</span>
+      <button class="btn-icon" style="font-size:13px;padding:2px 7px;" title="Dismiss">Got it</button>
     </div>
-    <div class="popup-title">${alertObj.negative_class} detected (${(alertObj.confidence * 100).toFixed(1)}%)</div>
+    <div class="popup-title">Iris spotted "${alertObj.negative_class}" (${(alertObj.confidence * 100).toFixed(0)}% sure)</div>
     <div class="popup-desc">
-      <strong>${alertObj.model_name}</strong> (${alertObj.role})<br/>
+      From <strong>${alertObj.model_name}</strong>:<br/>
       ${alertObj.recommendation}
     </div>
     <div class="popup-foot">
       <span>${alertObj.timestamp}</span>
-      ${alertObj.evidence_url ? `<button class="agent-ev-btn" style="margin:0">View Evidence</button>` : ""}
+      ${alertObj.evidence_url ? `<button class="agent-ev-btn" style="margin:0">See Snapshot</button>` : ""}
     </div>
   `;
 
@@ -244,38 +253,43 @@ function showPopupAlert(alertObj) {
   }
   setTimeout(() => {
     if (toast.isConnected) toast.remove();
-  }, 9000);
+  }, 10000);
 }
 
 function appendAgentSequence(messages, clearFirst = false) {
   const feed = $("agent-sequence-feed");
-  if (clearFirst || feed.querySelector(".empty-note")) {
+  if (clearFirst || feed.querySelector(".chat-welcome") || feed.querySelector(".empty-note")) {
     feed.innerHTML = "";
   }
   for (const msg of messages) {
-    const el = document.createElement("div");
-    el.className = `agent-msg level-${msg.level || "info"}`;
-    el.innerHTML = `
-      <div class="agent-msg-head">
-        <span class="agent-step">AGENT • ${msg.step}</span>
-        <span class="agent-time">${msg.timestamp}</span>
+    const row = document.createElement("div");
+    row.className = "agent-bubble-row";
+
+    const friendlyStep = msg.step_label || STEP_LABELS[msg.step] || msg.step;
+    row.innerHTML = `
+      <div class="chat-avatar" title="Iris">I</div>
+      <div class="agent-msg level-${msg.level || "info"}">
+        <div class="agent-msg-head">
+          <span class="agent-step">Iris · ${friendlyStep}</span>
+          <span class="agent-time">${msg.timestamp}</span>
+        </div>
+        <div class="agent-msg-title">${msg.title}</div>
+        <div class="agent-msg-body">${msg.text}</div>
+        ${msg.evidence_url ? `<button class="agent-ev-btn">🔍 Open Saved Snapshot</button>` : ""}
       </div>
-      <div class="agent-msg-title">${msg.title}</div>
-      <div class="agent-msg-body">${msg.text}</div>
-      ${msg.evidence_url ? `<button class="agent-ev-btn">🔍 Inspect Evidence Snapshot</button>` : ""}
     `;
-    const evBtn = el.querySelector(".agent-ev-btn");
+    const evBtn = row.querySelector(".agent-ev-btn");
     if (evBtn) {
       evBtn.addEventListener("click", () =>
         openEvidenceModal({
           negative_class: msg.title,
-          model_name: "Agent Evidence",
+          model_name: "Saved by Iris",
           evidence_url: msg.evidence_url,
           recommendation: msg.text,
         })
       );
     }
-    feed.appendChild(el);
+    feed.appendChild(row);
   }
   while (feed.children.length > 80) {
     feed.firstElementChild.remove();
@@ -293,27 +307,27 @@ function renderInferencePayload(payload, appendSeq = false) {
 
   const badge = $("stage-status-badge");
   if (payload.status === "NEGATIVE_DETECTED") {
+    const count = (payload.negative_hits || []).length || payload.popup_alerts.length;
     badge.className = "stage-badge badge-alert";
-    badge.textContent = `ALERT · ${(payload.negative_hits || []).length || payload.popup_alerts.length} NEGATIVE`;
+    badge.textContent = `Needs Attention · ${count} issue(s)`;
   } else if (payload.status === "CLEAN") {
     badge.className = "stage-badge badge-clean";
-    badge.textContent = "ALL CLEAR";
+    badge.textContent = "All Good ✓";
   } else {
     badge.className = "stage-badge badge-idle";
     badge.textContent = payload.status;
   }
 
-  // Model summary strip
   const strip = $("model-results-strip");
   strip.innerHTML = "";
   for (const ms of payload.model_summaries || []) {
     const chip = document.createElement("div");
     chip.className = `result-chip ${ms.negative_count > 0 ? "has-neg" : ""}`;
     const countsTxt = Object.entries(ms.class_counts || {})
-      .map(([k, v]) => `${k}: ${v}`)
-      .join(", ") || "0 detections";
+      .map(([k, v]) => `${v}× ${k}`)
+      .join(", ") || "Nothing spotted";
     chip.innerHTML = `
-      <div class="result-chip-title">${ms.model_name} (${ms.latency_ms}ms)</div>
+      <div class="result-chip-title">${ms.model_name} · ${ms.latency_ms}ms</div>
       <div class="result-chip-meta">${countsTxt}</div>
     `;
     strip.appendChild(chip);
@@ -336,25 +350,28 @@ async function refreshIncidentHistory() {
 
   const feed = $("agent-history-feed");
   if (!state.events.length) {
-    feed.innerHTML = `<div class="empty-note">No negative incidents logged yet.</div>`;
+    feed.innerHTML = `<div class="empty-note">Nothing flagged yet — all quiet on the floor.</div>`;
     return;
   }
   feed.innerHTML = "";
   for (const ev of state.events) {
-    const el = document.createElement("div");
-    el.className = "agent-msg level-alert";
-    el.innerHTML = `
-      <div class="agent-msg-head">
-        <span class="agent-step">${ev.role} · ${ev.severity}</span>
-        <span class="agent-time">${ev.timestamp}</span>
+    const row = document.createElement("div");
+    row.className = "agent-bubble-row";
+    row.innerHTML = `
+      <div class="chat-avatar">I</div>
+      <div class="agent-msg level-alert">
+        <div class="agent-msg-head">
+          <span class="agent-step">${ev.role} · ${ev.severity}</span>
+          <span class="agent-time">${ev.timestamp}</span>
+        </div>
+        <div class="agent-msg-title">Spotted "${ev.negative_class}" (${(ev.confidence * 100).toFixed(0)}%) via ${ev.model_name}</div>
+        <div class="agent-msg-body">${ev.recommendation}</div>
+        ${ev.evidence_url ? `<button class="agent-ev-btn">🔍 View Snapshot</button>` : ""}
       </div>
-      <div class="agent-msg-title">${ev.negative_class} (${(ev.confidence * 100).toFixed(1)}%) — ${ev.model_name}</div>
-      <div class="agent-msg-body">${ev.recommendation}</div>
-      ${ev.evidence_url ? `<button class="agent-ev-btn">🔍 View Evidence</button>` : ""}
     `;
-    const btn = el.querySelector(".agent-ev-btn");
+    const btn = row.querySelector(".agent-ev-btn");
     if (btn) btn.addEventListener("click", () => openEvidenceModal(ev));
-    feed.appendChild(el);
+    feed.appendChild(row);
   }
 }
 
@@ -383,10 +400,10 @@ async function runImageInspection({ file = null, samplePath = null }) {
   const form = new FormData();
   if (file) form.append("file", file);
   else if (samplePath) form.append("sample_path", samplePath);
-  else return alert("Please select or upload an image first.");
+  else return alert("Please pick or drop a photo first.");
 
   $("stage-status-badge").className = "stage-badge badge-idle";
-  $("stage-status-badge").textContent = "PROCESSING...";
+  $("stage-status-badge").textContent = "Iris is looking...";
   const res = await api("/api/infer/image", { method: "POST", body: form });
   renderInferencePayload(res, false);
 }
@@ -396,7 +413,7 @@ async function runVideoStream({ file = null, samplePath = null }) {
   const form = new FormData();
   if (file) form.append("file", file);
   else if (samplePath) form.append("sample_path", samplePath);
-  else return alert("Please select or upload a video first.");
+  else return alert("Please pick or drop a video first.");
   form.append("stride", $("video-stride").value);
 
   const job = await api("/api/infer/video", { method: "POST", body: form });
@@ -416,7 +433,7 @@ async function runVideoStream({ file = null, samplePath = null }) {
     const msg = JSON.parse(evt.data);
     if (msg.type === "frame") {
       $("video-progress-fill").style.width = `${msg.progress}%`;
-      $("video-progress-text").textContent = `${msg.progress}% (${msg.frame_index}/${msg.total_frames})`;
+      $("video-progress-text").textContent = `${msg.progress}%`;
       renderInferencePayload(msg, true);
     } else if (msg.type === "completed") {
       $("btn-stop-video").classList.add("hidden");
@@ -455,7 +472,7 @@ async function startWebcam() {
     $("btn-stop-webcam").classList.remove("hidden");
     $("btn-start-webcam").classList.add("hidden");
   } catch (err) {
-    alert("Webcam unavailable: " + err.message);
+    alert("Could not open camera: " + err.message);
   }
 }
 
@@ -494,7 +511,6 @@ function stopWebcam() {
 // Wire Events & Init
 // ------------------------------------------------------------
 document.addEventListener("DOMContentLoaded", async () => {
-  // Input tabs
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -505,7 +521,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  // Agent feed tabs
   document.querySelectorAll(".agent-tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".agent-tab-btn").forEach((b) => b.classList.remove("active"));
@@ -516,22 +531,19 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  // File label updates
   $("image-file-input").addEventListener("change", (e) => {
-    if (e.target.files[0]) $("image-file-label").textContent = `📄 ${e.target.files[0].name}`;
+    if (e.target.files[0]) $("image-file-label").textContent = `📄 Selected: ${e.target.files[0].name}`;
   });
   $("video-file-input").addEventListener("change", (e) => {
-    if (e.target.files[0]) $("video-file-label").textContent = `🎬 ${e.target.files[0].name}`;
+    if (e.target.files[0]) $("video-file-label").textContent = `🎬 Selected: ${e.target.files[0].name}`;
   });
 
-  // Run buttons
   $("btn-run-image").addEventListener("click", () => runImageInspection({ file: $("image-file-input").files[0] }));
   $("btn-run-sample-image").addEventListener("click", () => runImageInspection({ samplePath: $("sample-image-select").value }));
   $("btn-run-video").addEventListener("click", () => runVideoStream({ file: $("video-file-input").files[0] }));
   $("btn-run-sample-video").addEventListener("click", () => runVideoStream({ samplePath: $("sample-video-select").value }));
   $("btn-stop-video").addEventListener("click", stopVideoStream);
 
-  // Webcam
   $("btn-start-webcam").addEventListener("click", startWebcam);
   $("btn-snap-webcam").addEventListener("click", inspectWebcamSnapshot);
   $("btn-stop-webcam").addEventListener("click", stopWebcam);
@@ -544,14 +556,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   });
 
-  // Catalog modal
   const openCatalog = () => $("catalog-modal").classList.remove("hidden");
   $("btn-open-catalog").addEventListener("click", openCatalog);
   $("btn-add-inline").addEventListener("click", openCatalog);
   $("btn-close-catalog").addEventListener("click", () => $("catalog-modal").classList.add("hidden"));
   $("catalog-search").addEventListener("input", renderCatalogGrid);
 
-  // Custom model registration
   $("btn-register-custom").addEventListener("click", async () => {
     const name = $("custom-name").value.trim();
     const role = $("custom-role").value.trim() || "Custom Inspector";
@@ -560,10 +570,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const fileVal = $("custom-pt-file").files[0];
 
     if (!name) {
-      $("custom-status").textContent = "Please enter a Display Name.";
+      $("custom-status").textContent = "Please enter a friendly name first.";
       return;
     }
-    $("custom-status").textContent = "Registering and inspecting model classes...";
+    $("custom-status").textContent = "Checking your model and adding it...";
 
     try {
       if (fileVal) {
@@ -581,24 +591,22 @@ document.addEventListener("DOMContentLoaded", async () => {
           body: JSON.stringify({ name, role, model_path: pathVal, negative_classes: negList }),
         });
       } else {
-        $("custom-status").textContent = "Provide a local .pt path or upload a .pt file.";
+        $("custom-status").textContent = "Please enter a local .pt path or choose a .pt file.";
         return;
       }
-      $("custom-status").textContent = `✓ '${name}' added to Main Interface!`;
+      $("custom-status").textContent = `✓ Added '${name}' to Your Active Watchers!`;
       await refreshCatalogAndWorkspace();
     } catch (err) {
-      $("custom-status").textContent = `Error: ${err.message}`;
+      $("custom-status").textContent = `Could not load model: ${err.message}`;
     }
   });
 
-  // Clear button
   $("btn-clear-agent").addEventListener("click", async () => {
-    $("agent-sequence-feed").innerHTML = `<div class="empty-note">Agent sequence cleared.</div>`;
+    $("agent-sequence-feed").innerHTML = `<div class="empty-note">Conversation cleared — ready when you are!</div>`;
     await api("/api/events/clear", { method: "POST" });
     await refreshIncidentHistory();
   });
 
-  // Evidence modal close
   $("btn-close-evidence").addEventListener("click", () => $("evidence-modal").classList.add("hidden"));
 
   await Promise.all([refreshCatalogAndWorkspace(), loadSamples(), refreshIncidentHistory()]);

@@ -3,64 +3,64 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Smart Factory — Agentic Vision Command Center</title>
+  <title>Iris · Smart Factory Vision Assistant</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <!-- Pop-up Alert Stack (Negative Class Notifications) -->
+  <!-- Friendly Pop-up Alert Stack -->
   <div id="popup-container" class="popup-container" aria-live="polite"></div>
 
-  <!-- Top Industrial Command Bar -->
+  <!-- Top Header -->
   <header class="topbar">
     <div class="topbar-left">
-      <div class="brand-badge">SF</div>
+      <div class="brand-avatar" title="Iris — Vision Assistant">I</div>
       <div>
-        <h1>Smart Factory — Agentic CV Platform</h1>
-        <p class="subtitle">Dynamic Multi-Model Orchestration · Direct Input · Negative-Class Alert Agent</p>
+        <h1>Smart Factory Studio <span class="brand-sub">with Iris</span></h1>
+        <p class="subtitle">Pick your inspection skills, share a photo or video, and Iris will watch out for issues.</p>
       </div>
     </div>
     <div class="topbar-stats">
       <div class="stat-pill">
         <span class="dot dot-green"></span>
-        <span>Active Models: <strong id="stat-active-models">0</strong></span>
+        <span>Watching with <strong id="stat-active-models">0</strong> skill(s)</span>
       </div>
       <div class="stat-pill">
-        <span>Alerts Logged: <strong id="stat-alert-count">0</strong></span>
+        <span>Alerts today: <strong id="stat-alert-count">0</strong></span>
       </div>
       <div class="stat-pill">
-        <span>Last Latency: <strong id="stat-latency">—</strong></span>
+        <span>Speed: <strong id="stat-latency">—</strong></span>
       </div>
-      <label class="toggle-chime" title="Play subtle tone on negative class pop-up">
+      <label class="toggle-chime" title="Play a gentle chime when Iris spots an issue">
         <input type="checkbox" id="sound-toggle" checked />
-        <span>Alert Sound</span>
+        <span>Chime</span>
       </label>
-      <button id="btn-open-catalog" class="btn btn-primary">＋ Select &amp; Add Model</button>
+      <button id="btn-open-catalog" class="btn btn-primary">＋ Add a Model</button>
     </div>
   </header>
 
-  <!-- Main 3-Column Command Center -->
+  <!-- Main 3-Column Studio Workspace -->
   <main class="workspace-grid">
-    <!-- Left Column: Active Workspace Models & Negative Rules -->
+    <!-- Left Column: Your Active Watchers -->
     <section class="panel panel-models">
       <div class="panel-header">
         <div>
-          <h2>Active Workspace Models</h2>
-          <p class="panel-hint">Click any class pill to toggle it as a <strong>Negative Alert</strong> class</p>
+          <h2>Your Active Watchers</h2>
+          <p class="panel-hint">Tap any label below to decide what triggers an alert</p>
         </div>
-        <button id="btn-add-inline" class="btn btn-sm btn-accent">＋ Add</button>
+        <button id="btn-add-inline" class="btn btn-sm btn-soft">＋ Add</button>
       </div>
       <div id="workspace-models-list" class="models-list"></div>
     </section>
 
-    <!-- Center Column: Direct Input & Live Annotated Output -->
+    <!-- Center Column: Share Input & Visual Results -->
     <section class="panel panel-stage">
       <div class="panel-header">
         <div class="tabs">
-          <button class="tab-btn active" data-tab="image">🖼️ Direct Image</button>
-          <button class="tab-btn" data-tab="video">🎞️ Direct Video</button>
-          <button class="tab-btn" data-tab="webcam">📷 Live Webcam</button>
+          <button class="tab-btn active" data-tab="image">🖼️ Check a Photo</button>
+          <button class="tab-btn" data-tab="video">🎞️ Watch a Video</button>
+          <button class="tab-btn" data-tab="webcam">📷 Live Camera</button>
         </div>
-        <div id="stage-status-badge" class="stage-badge badge-idle">READY</div>
+        <div id="stage-status-badge" class="stage-badge badge-idle">Waiting for input</div>
       </div>
 
       <!-- Tab: Image Input -->
@@ -68,14 +68,14 @@
         <div class="input-controls">
           <label class="file-drop" for="image-file-input">
             <input type="file" id="image-file-input" accept="image/*" />
-            <span id="image-file-label">📁 Upload Image (JPG/PNG) or drag &amp; drop</span>
+            <span id="image-file-label">📁 Drop a photo here or click to browse (JPG, PNG)</span>
           </label>
-          <button id="btn-run-image" class="btn btn-run">▶ Run Agent on Image</button>
+          <button id="btn-run-image" class="btn btn-run">Ask Iris to Check</button>
         </div>
         <div class="sample-row">
-          <span class="sample-label">Quick Samples:</span>
+          <span class="sample-label">Or try a sample:</span>
           <select id="sample-image-select" class="select-input"></select>
-          <button id="btn-run-sample-image" class="btn btn-sm btn-secondary">Load &amp; Inspect</button>
+          <button id="btn-run-sample-image" class="btn btn-sm btn-secondary">Try This Sample</button>
         </div>
       </div>
 
@@ -84,24 +84,24 @@
         <div class="input-controls">
           <label class="file-drop" for="video-file-input">
             <input type="file" id="video-file-input" accept="video/*" />
-            <span id="video-file-label">📁 Upload Video (MP4/AVI/MOV)</span>
+            <span id="video-file-label">📁 Drop a video here or click to browse (MP4, AVI, MOV)</span>
           </label>
           <label class="stride-control">
-            Stride:
+            Check speed:
             <select id="video-stride" class="select-input select-sm">
-              <option value="1">Every 1 frame</option>
+              <option value="1">Every frame (most thorough)</option>
               <option value="3">Every 3 frames</option>
-              <option value="5" selected>Every 5 frames</option>
-              <option value="10">Every 10 frames</option>
+              <option value="5" selected>Every 5 frames (balanced)</option>
+              <option value="10">Every 10 frames (fastest)</option>
             </select>
           </label>
-          <button id="btn-run-video" class="btn btn-run">▶ Stream Video</button>
+          <button id="btn-run-video" class="btn btn-run">▶ Start Watching</button>
           <button id="btn-stop-video" class="btn btn-danger hidden">■ Stop</button>
         </div>
         <div class="sample-row">
-          <span class="sample-label">Quick Samples:</span>
+          <span class="sample-label">Or try a sample video:</span>
           <select id="sample-video-select" class="select-input"></select>
-          <button id="btn-run-sample-video" class="btn btn-sm btn-secondary">Stream Sample</button>
+          <button id="btn-run-sample-video" class="btn btn-sm btn-secondary">Watch Sample</button>
         </div>
         <div id="video-progress-wrap" class="progress-wrap hidden">
           <div class="progress-bar"><div id="video-progress-fill" class="progress-fill"></div></div>
@@ -112,83 +112,90 @@
       <!-- Tab: Webcam Input -->
       <div id="tab-webcam" class="input-bar hidden">
         <div class="input-controls">
-          <button id="btn-start-webcam" class="btn btn-run">📷 Start Camera</button>
-          <button id="btn-snap-webcam" class="btn btn-secondary" disabled>⚡ Inspect Snapshot</button>
+          <button id="btn-start-webcam" class="btn btn-run">📷 Turn On Camera</button>
+          <button id="btn-snap-webcam" class="btn btn-secondary" disabled>📸 Check Right Now</button>
           <label class="toggle-chime">
             <input type="checkbox" id="webcam-auto-toggle" />
-            <span>Auto-Inspect (every 1.5s)</span>
+            <span>Keep checking automatically (1.5s)</span>
           </label>
-          <button id="btn-stop-webcam" class="btn btn-danger hidden">■ Stop Camera</button>
+          <button id="btn-stop-webcam" class="btn btn-danger hidden">■ Turn Off</button>
         </div>
         <video id="webcam-video" class="hidden" autoplay playsinline muted></video>
         <canvas id="webcam-canvas" class="hidden"></canvas>
       </div>
 
-      <!-- Viewport -->
+      <!-- Visual Canvas -->
       <div class="viewport">
         <div id="viewport-placeholder" class="viewport-placeholder">
-          <div class="placeholder-icon">🤖</div>
-          <h3>Agent Ready for Direct Input</h3>
-          <p>Select or add models on the left (e.g., <strong>Water Bottle Cap Inspector</strong>), then upload an image/video or load a quick sample above.</p>
+          <div class="placeholder-badge">👋</div>
+          <h3>Ready whenever you are</h3>
+          <p>Choose which models you want active on the left (for example, click <strong>＋ Add</strong> to include <strong>Water Bottle Cap Inspector</strong>), then upload a photo or try a sample above.</p>
         </div>
-        <img id="annotated-output" class="annotated-img hidden" alt="Annotated Agent Output" />
+        <img id="annotated-output" class="annotated-img hidden" alt="Annotated Inspection View" />
       </div>
 
-      <!-- Per-Model Detection Results Strip -->
+      <!-- Per-Model Quick Summary Cards -->
       <div id="model-results-strip" class="results-strip"></div>
     </section>
 
-    <!-- Right Column: Agent Message Sequence & Alert History -->
+    <!-- Right Column: Conversational Agent Feed -->
     <section class="panel panel-agent">
       <div class="panel-header">
         <div class="tabs">
-          <button class="agent-tab-btn active" data-atab="sequence">🤖 Agent Sequence</button>
-          <button class="agent-tab-btn" data-atab="history">🚨 Incident Log</button>
+          <button class="agent-tab-btn active" data-atab="sequence">💬 Iris's Updates</button>
+          <button class="agent-tab-btn" data-atab="history">📋 Alert History</button>
         </div>
         <button id="btn-clear-agent" class="btn btn-sm btn-ghost">Clear</button>
       </div>
 
       <div id="agent-sequence-feed" class="agent-feed">
-        <div class="empty-note">Agent reasoning steps and negative-class reports will appear here sequentially when an input is inspected.</div>
+        <div class="chat-welcome">
+          <div class="chat-avatar">I</div>
+          <div class="chat-welcome-bubble">
+            <strong>Hi! I'm Iris, your factory vision assistant.</strong>
+            <p>Whenever you share a photo, video, or camera feed, I'll walk through each active model step-by-step here and pop up an immediate heads-up if anything on your alert list shows up.</p>
+          </div>
+        </div>
       </div>
 
       <div id="agent-history-feed" class="agent-feed hidden">
-        <div class="empty-note">No negative incidents logged yet.</div>
+        <div class="empty-note">Nothing flagged yet — all quiet on the floor.</div>
       </div>
     </section>
   </main>
 
-  <!-- Modal: Model Catalog & Custom Model Registration -->
+  <!-- Modal: Add / Browse Models -->
   <div id="catalog-modal" class="modal-backdrop hidden">
     <div class="modal">
       <div class="modal-header">
         <div>
-          <h2>Model Catalog &amp; Custom Model Loader</h2>
-          <p class="panel-hint">Select specialist models (like <strong>water_bottle</strong>) to add to the main interface, or load a custom <code>.pt</code> file.</p>
+          <h2>Add a Detection Model</h2>
+          <p class="panel-hint">Pick a ready-made model (like <strong>Water Bottle Cap Inspector</strong>) or load your own <code>.pt</code> weights.</p>
         </div>
         <button id="btn-close-catalog" class="btn-icon">✕</button>
       </div>
       <div class="modal-body">
         <div class="catalog-search-row">
-          <input type="text" id="catalog-search" class="text-input" placeholder="Search models or classes (e.g. water_bottle, bottle, fire, bracket, car)..." />
+          <input type="text" id="catalog-search" class="text-input" placeholder="Search by name or what it detects (e.g. water_bottle, bottle, fire, bracket, car)..." />
         </div>
         <div id="catalog-grid" class="catalog-grid"></div>
 
         <hr class="divider" />
         <div class="custom-model-box">
-          <h3>Register &amp; Add Custom YOLO Model (.pt)</h3>
+          <h3>Bring Your Own Model (.pt)</h3>
+          <p class="panel-hint" style="margin-bottom:10px;">Point to a custom YOLO checkpoint and tell Iris which classes should raise an alert.</p>
           <div class="custom-grid">
-            <input type="text" id="custom-name" class="text-input" placeholder="Display Name (e.g. Water Bottle Detector)" />
-            <input type="text" id="custom-role" class="text-input" value="Quality Inspector" placeholder="Factory Role" />
-            <input type="text" id="custom-path" class="text-input" placeholder="Local path to .pt (e.g. water_bottle/bottle_cap_best.pt)" />
-            <input type="text" id="custom-neg" class="text-input" placeholder="Negative classes (comma-separated, optional)" />
+            <input type="text" id="custom-name" class="text-input" placeholder="Friendly Name (e.g. Water Bottle Watcher)" />
+            <input type="text" id="custom-role" class="text-input" value="Quality Inspector" placeholder="Team Role (e.g. Safety Officer)" />
+            <input type="text" id="custom-path" class="text-input" placeholder="File path (e.g. water_bottle/bottle_cap_best.pt)" />
+            <input type="text" id="custom-neg" class="text-input" placeholder="Alert classes (comma-separated, optional)" />
           </div>
           <div class="custom-actions">
             <label class="file-inline">
-              <span>Or upload .pt file:</span>
+              <span>Or upload a .pt file:</span>
               <input type="file" id="custom-pt-file" accept=".pt" />
             </label>
-            <button id="btn-register-custom" class="btn btn-primary">＋ Register &amp; Add to Main Interface</button>
+            <button id="btn-register-custom" class="btn btn-primary">＋ Add to Main Interface</button>
           </div>
           <div id="custom-status" class="custom-status"></div>
         </div>
@@ -196,15 +203,15 @@
     </div>
   </div>
 
-  <!-- Evidence Preview Lightbox -->
+  <!-- Snapshot Lightbox -->
   <div id="evidence-modal" class="modal-backdrop hidden">
     <div class="modal modal-sm">
       <div class="modal-header">
-        <h3 id="evidence-modal-title">Incident Evidence</h3>
+        <h3 id="evidence-modal-title">Saved Snapshot</h3>
         <button id="btn-close-evidence" class="btn-icon">✕</button>
       </div>
       <div class="modal-body">
-        <img id="evidence-modal-img" class="evidence-full" alt="Evidence Frame" />
+        <img id="evidence-modal-img" class="evidence-full" alt="Saved Evidence Snapshot" />
         <p id="evidence-modal-meta" class="evidence-meta"></p>
       </div>
     </div>
