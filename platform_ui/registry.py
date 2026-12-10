@@ -53,7 +53,14 @@ class ModelRegistry:
         self._lock = threading.Lock()
         self._catalog: Dict[str, ModelSpec] = {}
         self._loaded_models: Dict[str, Any] = {}
+        self._model_locks: Dict[str, threading.Lock] = {}
         self._register_builtin_models()
+
+    def get_model_lock(self, model_id: str) -> threading.Lock:
+        with self._lock:
+            if model_id not in self._model_locks:
+                self._model_locks[model_id] = threading.Lock()
+            return self._model_locks[model_id]
 
     def _register_builtin_models(self) -> None:
         builtins = [
@@ -101,6 +108,8 @@ class ModelRegistry:
                 imgsz=640,
                 in_workspace=False,
                 enabled=True,
+                counting_enabled=True,
+                line_orientation="auto",
             ),
             ModelSpec(
                 model_id="quality_bracket",
@@ -172,6 +181,8 @@ class ModelRegistry:
                 imgsz=640,
                 in_workspace=False,
                 enabled=True,
+                counting_enabled=True,
+                line_orientation="auto",
             ),
         ]
         for spec in builtins:

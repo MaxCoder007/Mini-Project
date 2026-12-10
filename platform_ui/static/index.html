@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Iris · Smart Factory Vision Assistant</title>
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=7" />
 </head>
 <body>
   <!-- Friendly Pop-up Alert Stack -->
@@ -61,6 +61,7 @@
         <div class="tabs">
           <button class="tab-btn active" data-tab="image">🖼️ Check a Photo</button>
           <button class="tab-btn" data-tab="video">🎞️ Watch a Video</button>
+          <button class="tab-btn" data-tab="batch">📦 Multi-Feed Batch</button>
           <button class="tab-btn" data-tab="webcam">📷 Live Camera</button>
         </div>
         <div id="stage-status-badge" class="stage-badge badge-idle">Waiting for input</div>
@@ -112,6 +113,31 @@
         </div>
       </div>
 
+      <!-- Tab: Multi-Feed Batch Input (4 Explicit Slots) -->
+      <div id="tab-batch" class="input-bar hidden">
+        <div class="input-controls">
+          <div>
+            <strong style="font-size:13px;">Upload up to 4 different Videos / Images</strong>
+            <span class="sample-label" style="margin-left:6px;">(defaults to Auto Best Match, or pick any specific model per slot)</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-left:auto;">
+            <label class="stride-control" style="font-size:12px;">
+              Speed:
+              <select id="batch-stride" class="select-input select-sm">
+                <option value="1">Every frame</option>
+                <option value="3">Every 3 frames</option>
+                <option value="5" selected>Every 5 frames</option>
+                <option value="10">Every 10 frames</option>
+              </select>
+            </label>
+            <button id="btn-clear-batch" class="btn btn-sm btn-ghost">Clear Slots</button>
+            <button id="btn-run-batch" class="btn btn-run">▶ Analyze All Simultaneously</button>
+            <button id="btn-stop-batch" class="btn btn-danger hidden">■ Stop All</button>
+          </div>
+        </div>
+        <div id="batch-slots-grid" class="batch-slots-grid"></div>
+      </div>
+
       <!-- Tab: Webcam Input -->
       <div id="tab-webcam" class="input-bar hidden">
         <div class="input-controls">
@@ -132,9 +158,10 @@
         <div id="viewport-placeholder" class="viewport-placeholder">
           <div class="placeholder-badge">👋</div>
           <h3>Ready whenever you are</h3>
-          <p>Choose which models you want active on the left (for example, click <strong>＋ Add</strong> to include <strong>Water Bottle Cap Inspector</strong>), then upload a photo or try a sample above.</p>
+          <p>Choose which models you want active on the left (for example, click <strong>＋ Add</strong> to include <strong>Water Bottle Cap Inspector</strong>), then upload a photo, video, or multiple feeds above.</p>
         </div>
         <img id="annotated-output" class="annotated-img hidden" alt="Annotated Inspection View" />
+        <div id="batch-grid" class="batch-grid hidden"></div>
       </div>
 
       <!-- Production Count Banner -->
@@ -229,6 +256,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=7"></script>
 </body>
 </html>

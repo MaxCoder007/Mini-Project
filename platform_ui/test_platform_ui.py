@@ -107,3 +107,122 @@ def test_satish_counter_on_exact_line_crossing():
     c.update([{"track_id": 1, "class_name": "gear", "bbox": (80, 50, 120, 90)}])   # center x=100 (exact line!)
     c.update([{"track_id": 1, "class_name": "gear", "bbox": (90, 50, 130, 90)}])   # center x=110 (>100)
     assert c.get_count("gear") == 1
+
+
+def test_multi_feed_batch_videos_and_image_simultaneously():
+    import json
+
+    client.post("/api/workspace/add", json={"model_id": "production_parts"})
+    client.post("/api/workspace/update", json={"model_id": "fire_smoke", "enabled": True})
+    client.post("/api/workspace/update", json={"model_id": "ppe_safety", "enabled": False})
+
+    samples = [
+        "satish_model/data/videos/test/door.mp4",
+        "satish_model/data/videos/test/Gears.mp4",
+        "factory-fire-smoke-detection/samples/scenes/factory_fire_smoke.jpg",
+    ]
+    res = client.post(
+        "/api/infer/batch",
+        data={"sample_paths": json.dumps(samples), "stride": 8},
+    )
+    assert res.status_code == 200
+    payload = res.json()
+    batch_id = payload["batch_id"]
+    assert len(payload["feeds"]) == 3
+
+    completed = None
+    seen_feeds = set()
+    with client.websocket_connect(f"/ws/batch/{batch_id}") as ws:
+        while True:
+            msg = ws.receive_json()
+            if msg["type"] == "feed_update":
+                seen_feeds.add(msg["feed_id"])
+            elif msg["type"] == "batch_completed":
+                completed = msg
+                break
+
+    assert completed is not None
+    assert seen_feeds == {"FEED-1", "FEED-2", "FEED-3"}
+    assert completed["final_production_counts"]["total_passed"] == 22
+    assert completed["final_production_counts"]["by_class"].get("gear") == 11
+    assert completed["final_production_counts"]["by_class"].get("car_door") == 11
+
+
+def test_four_slot_different_class_per_slot_models():
+    import json
+
+    samples = [
+        "water_bottle/bottle_cap_dataset/test/images/IMG_20240216_213008_jpg.rf.90c8bd6cbee2f2a7b0d0a6f3f0920b41.jpg",
+        "satish_model/data/videos/test/door.mp4",
+        "factory-fire-smoke-detection/samples/scenes/factory_fire_smoke.jpg",
+        "Dhanush_model/samples/two-young-construction-workers-wearing-555864.jpg",
+    ]
+    sample_models = ["water_bottle", "production_parts", "fire_smoke", "ppe_safety"]
+    res = client.post(
+        "/api/infer/batch",
+        data={
+            "sample_paths": json.dumps(samples),
+            "sample_models": json.dumps(sample_models),
+            "stride": 8,
+        },
+    )
+    assert res.status_code == 200
+    batch_id = res.json()["batch_id"]
+
+    feed_statuses = {}
+    completed = None
+    with client.websocket_connect(f"/ws/batch/{batch_id}") as ws:
+        while True:
+            msg = ws.receive_json()
+            if msg["type"] == "feed_update":
+                feed_statuses[msg["feed_id"]] = msg["status"]
+            elif msg["type"] == "batch_completed":
+                completed = msg
+                break
+
+    assert completed is not None
+    assert set(feed_statuses.keys()) == {"FEED-1", "FEED-2", "FEED-3", "FEED-4"}
+    assert feed_statuses["FEED-1"] == "NEGATIVE_DETECTED"  # UnCapped bottle
+    assert feed_statuses["FEED-3"] == "NEGATIVE_DETECTED"  # Fire/Smoke
+    assert completed["final_production_counts"]["total_passed"] == 6
+    assert completed["final_production_counts"]["by_class"].get("car_door") == 6
+
+
+def test_auto_mode_4_slots_car_bottle_fire_ppe_and_counts():
+    import json
+
+    samples = [
+        "satish_model/data/videos/test/car.mp4",
+        "water_bottle/samples/bottling_conveyor_sample.mp4",
+        "factory-fire-smoke-detection/samples/factory_fire_smoke_scenario.mp4",
+        "Dhanush_model/samples/mixed_class_industrial_video.mp4",
+    ]
+    sample_models = ["auto", "auto", "auto", "auto"]
+    res = client.post(
+        "/api/infer/batch",
+        data={
+            "sample_paths": json.dumps(samples),
+            "sample_models": json.dumps(sample_models),
+            "stride": 8,
+        },
+    )
+    assert res.status_code == 200
+    batch_id = res.json()["batch_id"]
+
+    completed = None
+    with client.websocket_connect(f"/ws/batch/{batch_id}") as ws:
+        while True:
+            msg = ws.receive_json()
+            if msg["type"] == "batch_completed":
+                completed = msg
+                break
+
+    assert completed is not None
+    feeds_by_id = {fd["feed_id"]: fd for fd in completed["feeds"]}
+    assert feeds_by_id["FEED-1"]["total_passed"] >= 1
+    assert feeds_by_id["FEED-1"]["by_class"].get("car", 0) >= 1
+    assert feeds_by_id["FEED-2"]["total_passed"] >= 4
+    assert any(k in feeds_by_id["FEED-2"]["by_class"] for k in ("Capped bottle", "UnCapped bottle"))
+    assert feeds_by_id["FEED-3"]["status"] == "NEGATIVE_DETECTED"
+    assert sum(feeds_by_id["FEED-4"].get("detected_counts", {}).values()) >= 1
+    assert completed["final_production_counts"]["total_passed"] >= 5

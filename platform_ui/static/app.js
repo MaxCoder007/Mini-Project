@@ -5,7 +5,16 @@ const state = {
   samples: { images: [], videos: [] },
   activeTab: "image",
   activeVideoJobId: null,
+  activeBatchId: null,
   activeWs: null,
+  batchWs: null,
+  batchSlots: [
+    { file: null, samplePath: "", modelId: "auto" },
+    { file: null, samplePath: "", modelId: "auto" },
+    { file: null, samplePath: "", modelId: "auto" },
+    { file: null, samplePath: "", modelId: "auto" },
+  ],
+  batchFeedStats: {},
   webcamStream: null,
   webcamTimer: null,
 };
@@ -55,6 +64,7 @@ async function refreshCatalogAndWorkspace() {
   state.workspace = data.workspace;
   renderWorkspaceModels();
   renderCatalogGrid();
+  renderBatchSlots();
   const activeCount = state.workspace.filter((m) => m.enabled).length;
   $("stat-active-models").textContent = activeCount;
 }
@@ -336,7 +346,9 @@ function appendAgentSequence(messages, clearFirst = false) {
 
 function updateProductionCountUI(pc, isFinal = false) {
   const bar = $("production-count-bar");
-  if (!pc || !pc.by_model || pc.by_model.length === 0) {
+  const hasCountingModel = Boolean(pc && pc.by_model && pc.by_model.length > 0);
+  const trackedTotal = (pc && pc.tracked_total) || 0;
+  if (!pc || (!hasCountingModel && trackedTotal === 0)) {
     bar.classList.add("hidden");
     return;
   }
@@ -344,19 +356,32 @@ function updateProductionCountUI(pc, isFinal = false) {
   bar.classList.toggle("finalized", isFinal);
 
   const total = pc.total_passed || 0;
-  $("stat-production-count").textContent = total;
+  $("stat-production-count").textContent = total > 0 ? total : trackedTotal;
   $("prod-badge").textContent = isFinal ? "FINAL PRODUCTION COUNT" : "LIVE PRODUCTION COUNT";
-  $("prod-total").textContent = `${total} item${total === 1 ? "" : "s"} passed`;
+  $("prod-total").textContent =
+    total > 0
+      ? `${total} item${total === 1 ? "" : "s"} passed${trackedTotal > total ? ` (${trackedTotal} tracked)` : ""}`
+      : trackedTotal > 0
+      ? `0 passed · ${trackedTotal} item${trackedTotal === 1 ? "" : "s"} tracked`
+      : `0 items passed`;
 
   const breakdown = $("prod-breakdown");
-  const entries = Object.entries(pc.by_class || {});
-  breakdown.innerHTML = entries.length
-    ? entries.map(([cls, cnt]) => `<span class="prod-pill">${cls}: ${cnt}</span>`).join("")
-    : `<span class="prod-pill">Waiting for items to cross line…</span>`;
+  const passedEntries = Object.entries(pc.by_class || {});
+  const trackedEntries = Object.entries(pc.tracked_by_class || {});
+  if (passedEntries.length) {
+    breakdown.innerHTML = passedEntries.map(([cls, cnt]) => `<span class="prod-pill">${cls}: ${cnt}</span>`).join("");
+  } else if (trackedEntries.length) {
+    breakdown.innerHTML = trackedEntries
+      .map(([cls, cnt]) => `<span class="prod-pill">${cls}: ${cnt} tracked</span>`)
+      .join("");
+  } else {
+    breakdown.innerHTML = `<span class="prod-pill">Waiting for items to cross line…</span>`;
+  }
 }
 
 function renderInferencePayload(payload, appendSeq = false) {
   $("viewport-placeholder").classList.add("hidden");
+  $("batch-grid").classList.add("hidden");
   const img = $("annotated-output");
   img.src = payload.annotated_b64;
   img.classList.remove("hidden");
@@ -456,6 +481,277 @@ async function loadSamples() {
 
   const vidSel = $("sample-video-select");
   vidSel.innerHTML = (data.videos || []).map((s) => `<option value="${s.path}">${s.label}</option>`).join("");
+
+  renderBatchSlots();
+}
+
+function renderBatchSlots() {
+  const grid = $("batch-slots-grid");
+  if (!grid) return;
+
+  const sampleOptions = [
+    `<option value="">— Or pick sample —</option>`,
+    ...(state.samples.videos || []).map((s) => `<option value="${s.path}">[VIDEO] ${s.label}</option>`),
+    ...(state.samples.images || []).map((s) => `<option value="${s.path}">[IMAGE] ${s.label}</option>`),
+  ];
+  const modelOptions = [
+    `<option value="auto">🤖 Auto (Best Match Model)</option>`,
+    `<option value="all">All Active Watchers</option>`,
+    ...(state.catalog || []).map((m) => `<option value="${m.model_id}">${m.name}</option>`),
+  ];
+
+  grid.innerHTML = "";
+  state.batchSlots.forEach((slot, idx) => {
+    const hasInput = Boolean(slot.file || slot.samplePath);
+    const labelText = slot.file
+      ? `🎬 ${slot.file.name}`
+      : slot.samplePath
+      ? `📌 ${slot.samplePath.split("/").pop()}`
+      : `📁 Upload Video / Photo`;
+
+    const card = document.createElement("div");
+    card.className = `batch-slot-card ${hasInput ? "filled" : ""}`;
+    card.innerHTML = `
+      <div class="batch-slot-top">
+        <span class="batch-slot-title">Video / Input Slot ${idx + 1}</span>
+        ${hasInput ? `<button class="btn-remove" data-slot-clear="${idx}" title="Clear Slot ${idx + 1}">✕</button>` : ""}
+      </div>
+      <div class="batch-slot-controls">
+        <label class="slot-upload-btn" title="Upload a video or image for Slot ${idx + 1}">
+          <input type="file" accept="image/*,video/*" data-slot-file="${idx}" />
+          <span>${labelText}</span>
+        </label>
+        <select class="select-input slot-select" data-slot-sample="${idx}">
+          ${sampleOptions.join("")}
+        </select>
+        <select class="select-input slot-select" data-slot-model="${idx}" title="Which model(s) should run on Slot ${idx + 1}">
+          ${modelOptions.join("")}
+        </select>
+      </div>
+    `;
+
+    card.querySelector(`[data-slot-sample="${idx}"]`).value = slot.samplePath || "";
+    card.querySelector(`[data-slot-model="${idx}"]`).value = slot.modelId || "auto";
+
+    card.querySelector(`[data-slot-file="${idx}"]`).addEventListener("change", (e) => {
+      if (e.target.files[0]) {
+        state.batchSlots[idx].file = e.target.files[0];
+        state.batchSlots[idx].samplePath = "";
+        renderBatchSlots();
+      }
+    });
+    card.querySelector(`[data-slot-sample="${idx}"]`).addEventListener("change", (e) => {
+      state.batchSlots[idx].samplePath = e.target.value;
+      if (e.target.value) state.batchSlots[idx].file = null;
+      renderBatchSlots();
+    });
+    card.querySelector(`[data-slot-model="${idx}"]`).addEventListener("change", (e) => {
+      state.batchSlots[idx].modelId = e.target.value;
+    });
+    const clr = card.querySelector(`[data-slot-clear="${idx}"]`);
+    if (clr) {
+      clr.addEventListener("click", () => {
+        state.batchSlots[idx] = { file: null, samplePath: "", modelId: "auto" };
+        renderBatchSlots();
+      });
+    }
+
+    grid.appendChild(card);
+  });
+}
+
+function createBatchFeedTiles(feeds) {
+  $("viewport-placeholder").classList.add("hidden");
+  $("annotated-output").classList.add("hidden");
+  const grid = $("batch-grid");
+  grid.classList.remove("hidden");
+  grid.innerHTML = "";
+  state.batchFeedStats = {};
+
+  for (const fd of feeds) {
+    state.batchFeedStats[fd.feed_id] = { total_passed: 0, by_class: {}, by_model: [] };
+    const tile = document.createElement("div");
+    tile.className = "feed-tile";
+    tile.id = `tile-${fd.feed_id}`;
+    tile.innerHTML = `
+      <div class="feed-tile-head">
+        <span class="feed-tile-title" title="${fd.source_name}">${fd.feed_id} · ${fd.source_name}</span>
+        <span id="tile-status-${fd.feed_id}" class="feed-tile-status">Starting…</span>
+      </div>
+      <div class="feed-tile-media" id="tile-media-${fd.feed_id}">Waiting for frame…</div>
+      <div class="feed-tile-foot">
+        <div class="progress-bar"><div id="tile-prog-${fd.feed_id}" class="progress-fill" style="width:0%"></div></div>
+        <div class="feed-tile-meta">
+          <span id="tile-count-${fd.feed_id}">Passed: 0</span>
+          <span id="tile-prog-txt-${fd.feed_id}">0%</span>
+        </div>
+      </div>
+    `;
+    grid.appendChild(tile);
+  }
+}
+
+function updateAggregateBatchProductionCount(isFinal = false) {
+  let totalPassed = 0;
+  let trackedTotal = 0;
+  const byClass = {};
+  const trackedByClass = {};
+  const byModel = [];
+  for (const st of Object.values(state.batchFeedStats)) {
+    totalPassed += st.total_passed || 0;
+    trackedTotal += st.tracked_total || 0;
+    for (const [k, v] of Object.entries(st.by_class || {})) {
+      byClass[k] = (byClass[k] || 0) + v;
+    }
+    for (const [k, v] of Object.entries(st.tracked_by_class || {})) {
+      trackedByClass[k] = (trackedByClass[k] || 0) + v;
+    }
+    for (const m of st.by_model || []) byModel.push(m);
+  }
+  updateProductionCountUI(
+    {
+      total_passed: totalPassed,
+      by_class: byClass,
+      tracked_total: trackedTotal,
+      tracked_by_class: trackedByClass,
+      by_model: byModel,
+    },
+    isFinal
+  );
+}
+
+async function runBatchSimultaneous() {
+  await stopBatchStream();
+  const filledSlots = state.batchSlots.filter((s) => s.file || s.samplePath);
+  if (!filledSlots.length) {
+    return alert("Please upload a video/photo or pick a sample in at least one of the 4 slots.");
+  }
+
+  const form = new FormData();
+  const fileModels = [];
+  const samplePaths = [];
+  const sampleModels = [];
+
+  for (const s of filledSlots) {
+    if (s.file) {
+      form.append("files", s.file);
+      fileModels.push(s.modelId || "auto");
+    } else if (s.samplePath) {
+      samplePaths.push(s.samplePath);
+      sampleModels.push(s.modelId || "auto");
+    }
+  }
+  form.append("file_models", JSON.stringify(fileModels));
+  form.append("sample_paths", JSON.stringify(samplePaths));
+  form.append("sample_models", JSON.stringify(sampleModels));
+  form.append("stride", $("batch-stride").value);
+
+  $("stage-status-badge").className = "stage-badge badge-idle";
+  $("stage-status-badge").textContent = "Running multi-feed…";
+  $("agent-sequence-feed").innerHTML = "";
+
+  const res = await api("/api/infer/batch", { method: "POST", body: form });
+  state.activeBatchId = res.batch_id;
+  createBatchFeedTiles(res.feeds);
+  $("btn-stop-batch").classList.remove("hidden");
+
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  const ws = new WebSocket(`${proto}://${location.host}/ws/batch/${res.batch_id}`);
+  state.batchWs = ws;
+
+  ws.onmessage = (evt) => {
+    const msg = JSON.parse(evt.data);
+    if (msg.type === "feed_update") {
+      const fid = msg.feed_id;
+      const mediaEl = $(`tile-media-${fid}`);
+      if (mediaEl && msg.annotated_b64) {
+        mediaEl.innerHTML = `<img src="${msg.annotated_b64}" alt="${msg.source_name}" />`;
+      }
+      const stEl = $(`tile-status-${fid}`);
+      const tileEl = $(`tile-${fid}`);
+      if (stEl) {
+        if (msg.status === "NEGATIVE_DETECTED") {
+          stEl.className = "feed-tile-status alert";
+          stEl.textContent = msg.done ? "Alert (Done)" : "Alert!";
+          if (tileEl) tileEl.classList.add("has-alert");
+        } else {
+          stEl.className = "feed-tile-status clean";
+          stEl.textContent = msg.done ? "Done ✓" : "All Good";
+        }
+      }
+      const progEl = $(`tile-prog-${fid}`);
+      const progTxt = $(`tile-prog-txt-${fid}`);
+      if (progEl) progEl.style.width = `${msg.progress}%`;
+      if (progTxt) progTxt.textContent = `${msg.progress}%`;
+
+      if (msg.production_counts) {
+        const pc = msg.production_counts;
+        state.batchFeedStats[fid] = pc;
+        const cntEl = $(`tile-count-${fid}`);
+        if (cntEl) {
+          const passedStr = Object.entries(pc.by_class || {})
+            .map(([k, v]) => `${k}:${v}`)
+            .join(", ");
+          const trackedStr = Object.entries(pc.tracked_by_class || {})
+            .map(([k, v]) => `${k}:${v}`)
+            .join(", ");
+          const detEntries = Object.entries(pc.detected_counts || {});
+          const detStr = detEntries.map(([k, v]) => `${v}× ${k}`).join(", ");
+          const hasCounting = (pc.by_model || []).length > 0 || (pc.total_passed || 0) > 0 || (pc.tracked_total || 0) > 0;
+
+          if (hasCounting) {
+            let text = `Passed: ${pc.total_passed || 0}${passedStr ? ` (${passedStr})` : ""}`;
+            if ((pc.tracked_total || 0) > 0 && pc.tracked_total !== pc.total_passed) {
+              text += ` · Tracked: ${pc.tracked_total}${trackedStr ? ` (${trackedStr})` : ""}`;
+            }
+            cntEl.textContent = text;
+          } else if (detStr) {
+            cntEl.textContent = `Spotted: ${detStr}`;
+          } else {
+            cntEl.textContent = `Passed: 0`;
+          }
+        }
+        updateAggregateBatchProductionCount(false);
+      }
+
+      $("stat-latency").textContent = `${msg.total_latency_ms} ms`;
+      if ((msg.agent_messages || []).length > 0) {
+        appendAgentSequence(msg.agent_messages, false);
+      }
+      if ((msg.popup_alerts || []).length > 0) {
+        for (const al of msg.popup_alerts) showPopupAlert(al);
+        refreshIncidentHistory();
+      }
+    } else if (msg.type === "batch_completed") {
+      $("btn-stop-batch").classList.add("hidden");
+      state.activeBatchId = null;
+      if (msg.final_production_counts) {
+        updateProductionCountUI(msg.final_production_counts, true);
+      }
+      if (msg.summary_message) {
+        appendAgentSequence([msg.summary_message], false);
+      }
+      $("stage-status-badge").className = "stage-badge badge-clean";
+      $("stage-status-badge").textContent = "Batch Complete ✓";
+    }
+  };
+  ws.onclose = () => {
+    $("btn-stop-batch").classList.add("hidden");
+  };
+}
+
+async function stopBatchStream() {
+  if (state.activeBatchId) {
+    try {
+      await api(`/api/batch/stop/${state.activeBatchId}`, { method: "POST" });
+    } catch (_) {}
+    state.activeBatchId = null;
+  }
+  if (state.batchWs) {
+    state.batchWs.close();
+    state.batchWs = null;
+  }
+  $("btn-stop-batch").classList.add("hidden");
 }
 
 async function runImageInspection({ file = null, samplePath = null }) {
@@ -584,7 +880,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       const target = btn.dataset.tab;
-      ["image", "video", "webcam"].forEach((t) => $(`tab-${t}`).classList.toggle("hidden", t !== target));
+      ["image", "video", "batch", "webcam"].forEach((t) => $(`tab-${t}`).classList.toggle("hidden", t !== target));
       state.activeTab = target;
     });
   });
@@ -611,6 +907,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("btn-run-video").addEventListener("click", () => runVideoStream({ file: $("video-file-input").files[0] }));
   $("btn-run-sample-video").addEventListener("click", () => runVideoStream({ samplePath: $("sample-video-select").value }));
   $("btn-stop-video").addEventListener("click", stopVideoStream);
+
+  // Multi-Feed 4-Slot Batch listeners
+  $("btn-clear-batch").addEventListener("click", () => {
+    state.batchSlots = [
+      { file: null, samplePath: "", modelId: "auto" },
+      { file: null, samplePath: "", modelId: "auto" },
+      { file: null, samplePath: "", modelId: "auto" },
+      { file: null, samplePath: "", modelId: "auto" },
+    ];
+    renderBatchSlots();
+  });
+  $("btn-run-batch").addEventListener("click", runBatchSimultaneous);
+  $("btn-stop-batch").addEventListener("click", stopBatchStream);
 
   $("btn-start-webcam").addEventListener("click", startWebcam);
   $("btn-snap-webcam").addEventListener("click", inspectWebcamSnapshot);

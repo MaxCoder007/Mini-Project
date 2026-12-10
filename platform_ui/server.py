@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import logging
 import shutil
 import sys
@@ -43,8 +44,12 @@ EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
 registry = ModelRegistry()
 agent = VisionAgentOrchestrator(registry)
 
-# Active video processing jobs
+# Active video and batch processing jobs
 video_jobs: Dict[str, Dict[str, Any]] = {}
+batch_jobs: Dict[str, Dict[str, Any]] = {}
+
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
+VIDEO_EXTS = {".mp4", ".avi", ".mov", ".mkv", ".wmv", ".m4v", ".flv"}
 
 app = FastAPI(title="Smart Factory Agentic Vision Platform", version="1.0.0")
 app.add_middleware(
@@ -57,6 +62,14 @@ app.add_middleware(
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 app.mount("/evidence", StaticFiles(directory=str(EVIDENCE_DIR)), name="evidence")
+
+
+@app.middleware("http")
+async def disable_static_cache(request, call_next):
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
 
 
 class WorkspaceModelAction(BaseModel):
@@ -438,6 +451,369 @@ async def video_stream_ws(websocket: WebSocket, job_id: str):
         stop_flag.set()
     finally:
         cap.release()
+
+
+@app.post("/api/infer/batch")
+async def start_batch_job(
+    files: List[UploadFile] = File(default=[]),
+    sample_paths: str = Form("[]"),
+    file_models: str = Form("[]"),
+    sample_models: str = Form("[]"),
+    stride: int = Form(5),
+):
+    """Queue multiple images and/or videos for simultaneous concurrent analysis."""
+    try:
+        parsed_samples = json.loads(sample_paths) if sample_paths else []
+    except json.JSONDecodeError:
+        parsed_samples = []
+    try:
+        parsed_file_models = json.loads(file_models) if file_models else []
+    except json.JSONDecodeError:
+        parsed_file_models = []
+    try:
+        parsed_sample_models = json.loads(sample_models) if sample_models else []
+    except json.JSONDecodeError:
+        parsed_sample_models = []
+
+    feeds: List[Dict[str, Any]] = []
+    stride_val = max(1, min(30, int(stride)))
+
+    for idx, f in enumerate(files):
+        fname = Path(f.filename or f"upload_{idx}").name
+        ext = Path(fname).suffix.lower()
+        dest = UPLOAD_DIR / f"{uuid4().hex[:8]}_{fname}"
+        dest.write_bytes(await f.read())
+        kind = "image" if ext in IMAGE_EXTS else "video"
+        mid = parsed_file_models[idx] if idx < len(parsed_file_models) else "auto"
+        allowed = ["auto"] if mid == "auto" else ([mid] if (mid and mid != "all") else None)
+        feeds.append(
+            {
+                "feed_id": f"FEED-{len(feeds) + 1}",
+                "kind": kind,
+                "path": str(dest),
+                "source_name": fname,
+                "stride": stride_val,
+                "allowed_model_ids": allowed,
+            }
+        )
+
+    for idx, rel in enumerate(parsed_samples):
+        p = (WORKSPACE_ROOT / rel).resolve()
+        if not str(p).startswith(str(WORKSPACE_ROOT.resolve())) or not p.is_file():
+            continue
+        ext = p.suffix.lower()
+        kind = "image" if ext in IMAGE_EXTS else "video"
+        mid = parsed_sample_models[idx] if idx < len(parsed_sample_models) else "auto"
+        allowed = ["auto"] if mid == "auto" else ([mid] if (mid and mid != "all") else None)
+        feeds.append(
+            {
+                "feed_id": f"FEED-{len(feeds) + 1}",
+                "kind": kind,
+                "path": str(p),
+                "source_name": p.name,
+                "stride": stride_val,
+                "allowed_model_ids": allowed,
+            }
+        )
+
+    if not feeds:
+        raise HTTPException(status_code=400, detail="Add at least one image or video to the batch")
+
+    batch_id = uuid4().hex[:10]
+    batch_jobs[batch_id] = {
+        "batch_id": batch_id,
+        "feeds": feeds,
+        "stop_flag": threading.Event(),
+    }
+    return {
+        "batch_id": batch_id,
+        "feeds": [
+            {"feed_id": fd["feed_id"], "kind": fd["kind"], "source_name": fd["source_name"]}
+            for fd in feeds
+        ],
+    }
+
+
+@app.post("/api/batch/stop/{batch_id}")
+def stop_batch_job(batch_id: str):
+    job = batch_jobs.get(batch_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Batch job not found")
+    job["stop_flag"].set()
+    return {"status": "stopping", "batch_id": batch_id}
+
+
+@app.websocket("/ws/batch/{batch_id}")
+async def batch_stream_ws(websocket: WebSocket, batch_id: str):
+    await websocket.accept()
+    job = batch_jobs.get(batch_id)
+    if not job:
+        await websocket.send_json({"type": "error", "detail": "Unknown batch_id"})
+        await websocket.close()
+        return
+
+    stop_flag: threading.Event = job["stop_flag"]
+    ws_lock = asyncio.Lock()
+    feed_results_summary: Dict[str, Dict[str, Any]] = {}
+
+    async def send_safe(payload: Dict[str, Any]) -> None:
+        async with ws_lock:
+            await websocket.send_json(payload)
+
+    async def process_feed(feed: Dict[str, Any]) -> None:
+        fid = feed["feed_id"]
+        sname = feed["source_name"]
+        feed_models = feed.get("allowed_model_ids")
+        if feed_models == ["auto"]:
+            feed_models = await asyncio.to_thread(agent.resolve_auto_model_ids, feed["path"], feed["kind"], sname)
+
+        if feed["kind"] == "image":
+            bgr = await asyncio.to_thread(cv2.imread, feed["path"])
+            if bgr is None:
+                await send_safe({"type": "feed_error", "feed_id": fid, "source_name": sname, "detail": "Cannot decode image"})
+                return
+            res = await asyncio.to_thread(
+                agent.inspect_frame,
+                bgr,
+                sname,
+                fid,
+                True,
+                0,
+                None,
+                feed_models,
+            )
+            feed_results_summary[fid] = {
+                "feed_id": fid,
+                "source_name": sname,
+                "kind": "image",
+                "total_passed": 0,
+                "by_class": {},
+                "tracked_total": 0,
+                "tracked_by_class": {},
+                "detected_counts": res.get("production_counts", {}).get("detected_counts", {}),
+                "status": res["status"],
+            }
+            await send_safe(
+                {
+                    "type": "feed_update",
+                    "feed_id": fid,
+                    "source_name": sname,
+                    "kind": "image",
+                    "frame_index": 0,
+                    "total_frames": 1,
+                    "progress": 100.0,
+                    "done": True,
+                    "status": res["status"],
+                    "annotated_b64": res["annotated_b64"],
+                    "popup_alerts": res["popup_alerts"],
+                    "agent_messages": res["agent_messages"],
+                    "model_summaries": res["model_summaries"],
+                    "production_counts": res.get("production_counts", {"total_passed": 0, "by_class": {}, "by_model": []}),
+                    "total_latency_ms": res["total_latency_ms"],
+                }
+            )
+            return
+
+        # Video feed with isolated ProductionLineCounterSession
+        cap = cv2.VideoCapture(feed["path"])
+        if not cap.isOpened():
+            await send_safe({"type": "feed_error", "feed_id": fid, "source_name": sname, "detail": "Cannot open video"})
+            return
+
+        total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
+        stride = feed["stride"]
+        session_counters: Dict[str, Any] = {}
+        last_alert_keys: Dict[tuple, int] = {}
+        last_payload: Optional[Dict[str, Any]] = None
+        feed_had_negative = False
+        frame_idx = 0
+
+        try:
+            while not stop_flag.is_set():
+                ok, frame = cap.read()
+                if not ok:
+                    break
+
+                if frame_idx % stride == 0:
+                    res = await asyncio.to_thread(
+                        agent.inspect_frame,
+                        frame,
+                        sname,
+                        fid,
+                        True,
+                        frame_idx,
+                        session_counters,
+                        feed_models,
+                    )
+                    if res["status"] == "NEGATIVE_DETECTED":
+                        feed_had_negative = True
+                    filtered_popups = []
+                    for al in res["popup_alerts"]:
+                        key = (al["model_id"], al["negative_class"])
+                        last_f = last_alert_keys.get(key, -9999)
+                        if frame_idx - last_f >= 24:
+                            filtered_popups.append(al)
+                            last_alert_keys[key] = frame_idx
+
+                    last_payload = {
+                        "type": "feed_update",
+                        "feed_id": fid,
+                        "source_name": sname,
+                        "kind": "video",
+                        "frame_index": frame_idx,
+                        "total_frames": total_frames,
+                        "progress": round(min(99.0, (frame_idx + 1) / total_frames * 100.0), 1),
+                        "done": False,
+                        "status": res["status"],
+                        "annotated_b64": res["annotated_b64"],
+                        "popup_alerts": filtered_popups,
+                        "agent_messages": res["agent_messages"] if filtered_popups else [],
+                        "model_summaries": res["model_summaries"],
+                        "production_counts": res.get("production_counts", {"total_passed": 0, "by_class": {}, "by_model": []}),
+                        "total_latency_ms": res["total_latency_ms"],
+                    }
+                    await send_safe(last_payload)
+                    await asyncio.sleep(0.01)
+                else:
+                    await asyncio.to_thread(
+                        agent.step_counters_only,
+                        frame,
+                        session_counters,
+                        sname,
+                        feed_models,
+                    )
+
+                frame_idx += 1
+
+            # Finalize this feed's counts
+            f_by_class: Dict[str, int] = {}
+            f_tracked_by_class: Dict[str, int] = {}
+            f_by_model: List[Dict[str, Any]] = []
+            f_total = 0
+            f_tracked_total = 0
+            for mid, cs in session_counters.items():
+                s = cs.summary()
+                spec = registry.get_spec(mid)
+                f_total += s["total_passed"]
+                f_tracked_total += s.get("tracked_total", 0)
+                for k, v in s["counts"].items():
+                    f_by_class[k] = f_by_class.get(k, 0) + v
+                for k, v in s.get("tracked_counts", {}).items():
+                    f_tracked_by_class[k] = f_tracked_by_class.get(k, 0) + v
+                f_by_model.append(
+                    {
+                        "model_id": mid,
+                        "model_name": spec.name if spec else mid,
+                        "total_passed": s["total_passed"],
+                        "counts": s["counts"],
+                        "tracked_total": s.get("tracked_total", 0),
+                        "tracked_counts": s.get("tracked_counts", {}),
+                        "orientation": s["orientation"],
+                    }
+                )
+
+            models_used_names = (
+                last_payload["production_counts"].get("models_used", [])
+                if last_payload and last_payload.get("production_counts")
+                else [bm["model_name"] for bm in f_by_model]
+            )
+            detected_last = (
+                last_payload["production_counts"].get("detected_counts", {})
+                if last_payload and last_payload.get("production_counts")
+                else {}
+            )
+
+            final_status = "NEGATIVE_DETECTED" if feed_had_negative else (last_payload["status"] if last_payload else "CLEAN")
+            feed_results_summary[fid] = {
+                "feed_id": fid,
+                "source_name": sname,
+                "kind": "video",
+                "total_passed": f_total,
+                "by_class": f_by_class,
+                "tracked_total": f_tracked_total,
+                "tracked_by_class": f_tracked_by_class,
+                "detected_counts": detected_last,
+                "models_used": models_used_names,
+                "by_model": f_by_model,
+                "status": final_status,
+            }
+            await send_safe(
+                {
+                    "type": "feed_update",
+                    "feed_id": fid,
+                    "source_name": sname,
+                    "kind": "video",
+                    "frame_index": frame_idx,
+                    "total_frames": total_frames,
+                    "progress": 100.0,
+                    "done": True,
+                    "status": final_status,
+                    "annotated_b64": last_payload["annotated_b64"] if last_payload else "",
+                    "popup_alerts": [],
+                    "agent_messages": [],
+                    "model_summaries": last_payload["model_summaries"] if last_payload else [],
+                    "production_counts": {
+                        "total_passed": f_total,
+                        "by_class": f_by_class,
+                        "tracked_total": f_tracked_total,
+                        "tracked_by_class": f_tracked_by_class,
+                        "detected_counts": detected_last,
+                        "models_used": models_used_names,
+                        "by_model": f_by_model,
+                    },
+                    "total_latency_ms": last_payload["total_latency_ms"] if last_payload else 0.0,
+                }
+            )
+        finally:
+            cap.release()
+
+    try:
+        await asyncio.gather(*(process_feed(fd) for fd in job["feeds"]))
+
+        agg_by_class: Dict[str, int] = {}
+        agg_tracked_by_class: Dict[str, int] = {}
+        agg_by_model: List[Dict[str, Any]] = []
+        agg_total = 0
+        agg_tracked_total = 0
+        for fid_res in feed_results_summary.values():
+            agg_total += fid_res.get("total_passed", 0)
+            agg_tracked_total += fid_res.get("tracked_total", 0)
+            for k, v in fid_res.get("by_class", {}).items():
+                agg_by_class[k] = agg_by_class.get(k, 0) + v
+            for k, v in fid_res.get("tracked_by_class", {}).items():
+                agg_tracked_by_class[k] = agg_tracked_by_class.get(k, 0) + v
+            for bm in fid_res.get("by_model", []):
+                agg_by_model.append({**bm, "feed_id": fid_res["feed_id"], "source_name": fid_res["source_name"]})
+
+        breakdown = ", ".join(f"{v}× {k}" for k, v in agg_by_class.items()) or "0 items"
+        count_part = f" Total Production Count across feeds: {agg_total} ({breakdown})." if agg_by_model else ""
+        summary_msg = {
+            "id": uuid4().hex[:8],
+            "step": "EVALUATOR",
+            "step_label": "Multi-Feed Complete",
+            "level": "ok",
+            "title": f"Finished analyzing {len(job['feeds'])} feed(s) simultaneously",
+            "text": f"All inputs in this batch are done.{count_part}",
+            "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+        }
+
+        await send_safe(
+            {
+                "type": "batch_completed",
+                "stopped": stop_flag.is_set(),
+                "feeds": list(feed_results_summary.values()),
+                "final_production_counts": {
+                    "total_passed": agg_total,
+                    "by_class": agg_by_class,
+                    "tracked_total": agg_tracked_total,
+                    "tracked_by_class": agg_tracked_by_class,
+                    "by_model": agg_by_model,
+                },
+                "summary_message": summary_msg,
+            }
+        )
+    except WebSocketDisconnect:
+        stop_flag.set()
 
 
 @app.get("/api/events")

@@ -80,6 +80,7 @@ class ProductionLineCounterSession:
         self.prev_centers: Dict[int, tuple[float, float]] = {}
         self.total_dx = 0.0
         self.total_dy = 0.0
+        self.seen_tracks: Dict[int, str] = {}
         self.line_coords: Optional[tuple[tuple[int, int], tuple[int, int]]] = None
 
     def _init_if_needed(self, frame_shape: tuple[int, ...]) -> None:
@@ -110,6 +111,7 @@ class ProductionLineCounterSession:
         # Accumulate motion along X and Y axes to refine 'auto' orientation
         for tr in tracks:
             tid = tr["track_id"]
+            self.seen_tracks[tid] = str(tr.get("class_name", "item"))
             x1, y1, x2, y2 = tr["bbox"]
             cx, cy = (x1 + x2) * 0.5, (y1 + y2) * 0.5
             if tid in self.prev_centers:
@@ -134,23 +136,39 @@ class ProductionLineCounterSession:
 
         counts = active_counter.get_counts()
         newly_counted = active_counter.get_newly_counted()
+        tracked_counts: Dict[str, int] = {}
+        for cls_lbl in self.seen_tracks.values():
+            tracked_counts[cls_lbl] = tracked_counts.get(cls_lbl, 0) + 1
         return {
             "tracks": tracks,
             "counts": counts,
             "total_passed": sum(counts.values()),
+            "tracked_counts": tracked_counts,
+            "tracked_total": len(self.seen_tracks),
             "newly_counted": newly_counted,
             "orientation": self.active_orientation,
             "line_coords": self.line_coords,
         }
 
     def summary(self) -> Dict[str, Any]:
+        tracked_counts: Dict[str, int] = {}
+        for cls_lbl in self.seen_tracks.values():
+            tracked_counts[cls_lbl] = tracked_counts.get(cls_lbl, 0) + 1
         if self.h_counter is None:
-            return {"counts": {}, "total_passed": 0, "orientation": self.requested_orientation}
+            return {
+                "counts": {},
+                "total_passed": 0,
+                "tracked_counts": tracked_counts,
+                "tracked_total": len(self.seen_tracks),
+                "orientation": self.requested_orientation,
+            }
         active_counter = self.v_counter if self.active_orientation == "vertical" else self.h_counter
         counts = active_counter.get_counts()
         return {
             "counts": counts,
             "total_passed": sum(counts.values()),
+            "tracked_counts": tracked_counts,
+            "tracked_total": len(self.seen_tracks),
             "orientation": self.active_orientation,
         }
 
@@ -203,6 +221,7 @@ class VisionAgentOrchestrator:
     ) -> Dict[str, Any]:
         t0 = time.perf_counter()
         bundle = self.registry.get_loaded_model(spec)
+        model_lock = self.registry.get_model_lock(spec.model_id)
         neg_set = {c.lower().strip() for c in spec.negative_classes}
         filter_set = {c.lower().strip() for c in spec.class_filter} if spec.class_filter else None
 
@@ -215,7 +234,8 @@ class VisionAgentOrchestrator:
             de = bundle["decision_engine"]
             loc = bundle["localizer"]
 
-            res = inf.predict(frame_bgr)
+            with model_lock:
+                res = inf.predict(frame_bgr)
             score = float(res["anomaly_score"])
             amap = res["anomaly_map"]
             verdict = de.decide(score).value
@@ -248,12 +268,13 @@ class VisionAgentOrchestrator:
             extra_info["anomaly_score"] = round(score, 4)
             extra_info["verdict"] = verdict
         else:
-            results = bundle.predict(
-                source=frame_bgr,
-                conf=spec.conf_threshold,
-                imgsz=spec.imgsz,
-                verbose=False,
-            )
+            with model_lock:
+                results = bundle.predict(
+                    source=frame_bgr,
+                    conf=spec.conf_threshold,
+                    imgsz=spec.imgsz,
+                    verbose=False,
+                )
             track_id_by_bbox: Dict[tuple, int] = {}
             if counter_session is not None and spec.counting_enabled:
                 count_res = counter_session.update(results, bundle.names, frame_bgr.shape)
@@ -263,6 +284,8 @@ class VisionAgentOrchestrator:
                 extra_info["production_count"] = {
                     "total_passed": count_res["total_passed"],
                     "counts": count_res["counts"],
+                    "tracked_total": count_res["tracked_total"],
+                    "tracked_counts": count_res["tracked_counts"],
                     "newly_counted": count_res["newly_counted"],
                     "orientation": count_res["orientation"],
                     "line_coords": count_res["line_coords"],
@@ -375,7 +398,10 @@ class VisionAgentOrchestrator:
             )
 
         if counting_overlays:
+            total_tracked = sum(int(ov.get("tracked_total", 0)) for ov in counting_overlays)
             hud = f"PRODUCTION COUNT: {total_passed}"
+            if total_tracked > 0 and total_tracked != total_passed:
+                hud += f" (Tracked: {total_tracked})"
             (hw, hh), _ = cv2.getTextSize(hud, cv2.FONT_HERSHEY_SIMPLEX, 0.72, 2)
             cv2.rectangle(canvas, (12, 12), (28 + hw, 24 + hh + 6), (20, 30, 45), -1)
             cv2.rectangle(canvas, (12, 12), (28 + hw, 24 + hh + 6), (0, 215, 255), 2)
@@ -383,14 +409,108 @@ class VisionAgentOrchestrator:
 
         return canvas
 
+    def resolve_auto_model_ids(
+        self,
+        source_path: str,
+        kind: str = "video",
+        source_name: str = "",
+    ) -> List[str]:
+        """Probe representative frames to pick the best domain model(s) automatically."""
+        low_name = (source_name or Path(source_path).name).lower()
+        if "bracket" in low_name or "patchcore" in low_name:
+            if self.registry.get_spec("quality_bracket"):
+                return ["quality_bracket"]
+
+        probe_frames: List[np.ndarray] = []
+        if kind == "image":
+            bgr = cv2.imread(source_path)
+            if bgr is not None:
+                probe_frames.append(bgr)
+        else:
+            cap = cv2.VideoCapture(source_path)
+            if cap.isOpened():
+                total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
+                indices = sorted({max(0, min(total - 1, int(total * p))) for p in (0.25, 0.55, 0.80)})
+                for idx in indices:
+                    cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+                    ok, frm = cap.read()
+                    if ok and frm is not None:
+                        probe_frames.append(frm)
+                cap.release()
+
+        if not probe_frames:
+            return [s.model_id for s in self.registry.get_active_specs()]
+
+        catalog_dicts = self.registry.list_catalog()
+        specialist_ids = ["production_parts", "water_bottle", "ppe_safety", "fire_smoke"]
+        for d in catalog_dicts:
+            mid = d["model_id"]
+            if d.get("is_custom") and d.get("kind") == "yolo" and mid not in specialist_ids:
+                specialist_ids.append(mid)
+
+        scores: Dict[str, float] = {}
+        hit_counts: Dict[str, int] = {}
+
+        for mid in specialist_ids:
+            spec = self.registry.get_spec(mid)
+            if not spec or not Path(spec.model_path).exists():
+                continue
+            bundle = self.registry.get_loaded_model(spec)
+            model_lock = self.registry.get_model_lock(spec.model_id)
+            confs: List[float] = []
+            for frm in probe_frames:
+                with model_lock:
+                    res = bundle.predict(
+                        source=frm,
+                        conf=spec.conf_threshold,
+                        imgsz=spec.imgsz,
+                        verbose=False,
+                    )
+                if res and res[0].boxes is not None and len(res[0].boxes) > 0:
+                    confs.extend(float(b.conf.item()) for b in res[0].boxes)
+            if confs:
+                top_confs = sorted(confs, reverse=True)[:5]
+                scores[mid] = max(confs) * 0.75 + (sum(top_confs) / len(top_confs)) * 0.25 + min(0.12, len(confs) * 0.015)
+                hit_counts[mid] = len(confs)
+
+        chosen: List[str] = []
+        primary_candidates = {k: v for k, v in scores.items() if k != "fire_smoke"}
+        if primary_candidates:
+            best_primary = max(primary_candidates, key=primary_candidates.get)
+            chosen.append(best_primary)
+        if "fire_smoke" in scores and hit_counts.get("fire_smoke", 0) > 0:
+            if "fire_smoke" not in chosen:
+                chosen.append("fire_smoke")
+
+        if not chosen:
+            coco_spec = self.registry.get_spec("coco_objects")
+            if coco_spec and Path(coco_spec.model_path).exists():
+                bundle = self.registry.get_loaded_model(coco_spec)
+                model_lock = self.registry.get_model_lock("coco_objects")
+                with model_lock:
+                    res = bundle.predict(source=probe_frames[0], conf=coco_spec.conf_threshold, imgsz=coco_spec.imgsz, verbose=False)
+                if res and res[0].boxes is not None and len(res[0].boxes) > 0:
+                    chosen.append("coco_objects")
+
+        if not chosen:
+            chosen = [s.model_id for s in self.registry.get_active_specs()]
+        return chosen
+
     def step_counters_only(
         self,
         frame_bgr: np.ndarray,
         session_counters: Dict[str, ProductionLineCounterSession],
         source_name: str = "Direct Input",
+        allowed_model_ids: Optional[List[str]] = None,
     ) -> None:
         """Advance line-crossing trackers on skipped video frames so no items are missed."""
-        for spec in self.registry.get_active_specs():
+        allowed_set = set(allowed_model_ids) if allowed_model_ids else None
+        specs = (
+            [self.registry.get_spec(mid) for mid in allowed_set if self.registry.get_spec(mid) is not None]
+            if allowed_set is not None
+            else self.registry.get_active_specs()
+        )
+        for spec in specs:
             if not spec.counting_enabled or spec.kind != "yolo":
                 continue
             cs = session_counters.get(spec.model_id)
@@ -407,10 +527,17 @@ class VisionAgentOrchestrator:
         save_evidence: bool = True,
         frame_index: Optional[int] = None,
         session_counters: Optional[Dict[str, ProductionLineCounterSession]] = None,
+        allowed_model_ids: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """Run full Agentic inspection pipeline on a single BGR frame."""
         ts_str = time.strftime("%Y-%m-%d %H:%M:%S")
-        active_specs = self.registry.get_active_specs()
+        if allowed_model_ids:
+            active_specs = [
+                s for s in (self.registry.get_spec(mid) for mid in allowed_model_ids)
+                if s is not None
+            ]
+        else:
+            active_specs = self.registry.get_active_specs()
         agent_messages: List[Dict[str, Any]] = []
 
         if not active_specs:
@@ -455,7 +582,10 @@ class VisionAgentOrchestrator:
         model_summaries: List[Dict[str, Any]] = []
         counting_overlays: List[Dict[str, Any]] = []
         combined_by_class: Dict[str, int] = {}
+        tracked_by_class_all: Dict[str, int] = {}
+        detected_by_class_all: Dict[str, int] = {}
         total_passed_all = 0
+        tracked_total_all = 0
         total_latency = 0.0
 
         for spec in active_specs:
@@ -476,13 +606,17 @@ class VisionAgentOrchestrator:
                 cls_counts: Dict[str, int] = {}
                 for d in res["detections"]:
                     cls_counts[d["class_name"]] = cls_counts.get(d["class_name"], 0) + 1
+                    detected_by_class_all[d["class_name"]] = detected_by_class_all.get(d["class_name"], 0) + 1
                 summary_str = ", ".join(f"{v}× {k}" for k, v in cls_counts.items()) or "nothing matching the watchlist"
 
                 pc_info = res["extra"].get("production_count")
                 if pc_info:
                     total_passed_all += pc_info["total_passed"]
+                    tracked_total_all += pc_info.get("tracked_total", 0)
                     for k, v in pc_info["counts"].items():
                         combined_by_class[k] = combined_by_class.get(k, 0) + v
+                    for k, v in pc_info.get("tracked_counts", {}).items():
+                        tracked_by_class_all[k] = tracked_by_class_all.get(k, 0) + v
                     counting_overlays.append(
                         {
                             "model_id": spec.model_id,
@@ -490,7 +624,7 @@ class VisionAgentOrchestrator:
                             **pc_info,
                         }
                     )
-                    count_note = f" Production Count: {pc_info['total_passed']} passed."
+                    count_note = f" Production Count: {pc_info['total_passed']} passed (Tracked: {pc_info.get('tracked_total', 0)})."
                 else:
                     count_note = ""
 
@@ -640,12 +774,18 @@ class VisionAgentOrchestrator:
             "production_counts": {
                 "total_passed": total_passed_all,
                 "by_class": combined_by_class,
+                "tracked_total": tracked_total_all,
+                "tracked_by_class": tracked_by_class_all,
+                "detected_counts": detected_by_class_all,
+                "models_used": [s.name for s in active_specs],
                 "by_model": [
                     {
                         "model_id": ov["model_id"],
                         "model_name": ov["model_name"],
                         "total_passed": ov["total_passed"],
                         "counts": ov["counts"],
+                        "tracked_total": ov.get("tracked_total", 0),
+                        "tracked_counts": ov.get("tracked_counts", {}),
                         "orientation": ov["orientation"],
                     }
                     for ov in counting_overlays
