@@ -69,6 +69,8 @@ class WorkspaceUpdatePayload(BaseModel):
     conf_threshold: Optional[float] = None
     negative_classes: Optional[List[str]] = None
     class_filter: Optional[List[str]] = None
+    counting_enabled: Optional[bool] = None
+    line_orientation: Optional[str] = None
 
 
 class RegisterCustomPathPayload(BaseModel):
@@ -134,6 +136,8 @@ def update_workspace_model(payload: WorkspaceUpdatePayload):
             conf_threshold=payload.conf_threshold,
             negative_classes=payload.negative_classes,
             class_filter=payload.class_filter,
+            counting_enabled=payload.counting_enabled,
+            line_orientation=payload.line_orientation,
         )
         return {"status": "updated", "model": spec.to_dict(), "workspace": registry.list_workspace()}
     except KeyError as exc:
@@ -214,11 +218,18 @@ def list_samples():
             images.append({"label": label, "path": rel})
 
     candidates_vid = [
+        ("Production Line — Gears (satish_model)", "satish_model/data/videos/test/Gears.mp4"),
+        ("Production Line — Car Doors (satish_model)", "satish_model/data/videos/test/door.mp4"),
+        ("Production Line — Cars (satish_model)", "satish_model/data/videos/test/car.mp4"),
+        ("Production Line — Spark Plugs (satish_model)", "satish_model/data/videos/test/Spark_plugs.mp4"),
+        ("Production Line — Brake Pads (satish_model)", "satish_model/data/videos/test/Brake_pads.mp4"),
+        ("Production Line — Bearings (satish_model)", "satish_model/data/videos/test/bearing.mp4"),
+        ("Production Line — Car Hoods (satish_model)", "satish_model/data/videos/test/hood.mp4"),
+        ("Water Bottle Conveyor Sample (12s)", "water_bottle/samples/bottling_conveyor_sample.mp4"),
         ("Factory Fire & Smoke Scenario (12s)", "factory-fire-smoke-detection/samples/factory_fire_smoke_scenario.mp4"),
         ("Warehouse Switchgear Stress (15s)", "factory-fire-smoke-detection/samples/warehouse_stress_scenario.mp4"),
         ("PPE Mixed-Class Industrial Video", "Dhanush_model/samples/mixed_class_industrial_video.mp4"),
         ("Bracket Quality Inspection Conveyor", "niteesh_model/quality_inspection/data/sample_videos/bracket_assembly_conveyor.mp4"),
-        ("Production Line — Gears", "satish_model/data/videos/test/Gears.mp4"),
     ]
     for label, rel in candidates_vid:
         p = WORKSPACE_ROOT / rel
@@ -327,6 +338,7 @@ async def video_stream_ws(websocket: WebSocket, job_id: str):
     stride = job["stride"]
     stop_flag: threading.Event = job["stop_flag"]
     last_alert_keys: Dict[tuple, int] = {}  # cooldown in frames per (model_id, neg_class)
+    session_counters: Dict[str, Any] = {}
 
     try:
         frame_idx = 0
@@ -343,6 +355,7 @@ async def video_stream_ws(websocket: WebSocket, job_id: str):
                     job["camera_id"],
                     True,
                     frame_idx,
+                    session_counters,
                 )
 
                 # Cooldown popup alerts in video stream (avoid popping every single sampled frame for the same ongoing hazard)
@@ -366,14 +379,61 @@ async def video_stream_ws(websocket: WebSocket, job_id: str):
                         "popup_alerts": filtered_popups,
                         "agent_messages": res["agent_messages"],
                         "model_summaries": res["model_summaries"],
+                        "production_counts": res.get("production_counts", {"total_passed": 0, "by_class": {}, "by_model": []}),
                         "total_latency_ms": res["total_latency_ms"],
                     }
                 )
                 await asyncio.sleep(0.01)
+            else:
+                await asyncio.to_thread(agent.step_counters_only, frame, session_counters, job["source_name"])
 
             frame_idx += 1
 
-        await websocket.send_json({"type": "completed", "stopped": stop_flag.is_set()})
+        # Build final production count summary
+        final_by_class: Dict[str, int] = {}
+        final_by_model: List[Dict[str, Any]] = []
+        final_total = 0
+        for mid, cs in session_counters.items():
+            s = cs.summary()
+            spec = registry.get_spec(mid)
+            final_total += s["total_passed"]
+            for k, v in s["counts"].items():
+                final_by_class[k] = final_by_class.get(k, 0) + v
+            final_by_model.append(
+                {
+                    "model_id": mid,
+                    "model_name": spec.name if spec else mid,
+                    "total_passed": s["total_passed"],
+                    "counts": s["counts"],
+                    "orientation": s["orientation"],
+                }
+            )
+
+        summary_msg = None
+        if final_by_model:
+            breakdown = ", ".join(f"{v}× {k}" for k, v in final_by_class.items()) or "0 items"
+            summary_msg = {
+                "id": uuid4().hex[:8],
+                "step": "EVALUATOR",
+                "step_label": "Final Production Count",
+                "level": "ok",
+                "title": f"Final Production Count: {final_total} item(s) passed",
+                "text": f"Video completed for '{job['source_name']}'. Total items counted across the line: {final_total} ({breakdown}).",
+                "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+            }
+
+        await websocket.send_json(
+            {
+                "type": "completed",
+                "stopped": stop_flag.is_set(),
+                "final_production_counts": {
+                    "total_passed": final_total,
+                    "by_class": final_by_class,
+                    "by_model": final_by_model,
+                },
+                "summary_message": summary_msg,
+            }
+        )
     except WebSocketDisconnect:
         stop_flag.set()
     finally:

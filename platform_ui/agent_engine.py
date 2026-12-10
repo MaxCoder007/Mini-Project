@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import json
+import sys
 import threading
 import time
 from pathlib import Path
@@ -18,7 +19,14 @@ from uuid import uuid4
 import cv2
 import numpy as np
 
-from platform_ui.registry import ModelRegistry, ModelSpec
+from platform_ui.registry import ModelRegistry, ModelSpec, WORKSPACE_ROOT
+
+SATISH_DIR = str(WORKSPACE_ROOT / "satish_model")
+if SATISH_DIR not in sys.path:
+    sys.path.insert(0, SATISH_DIR)
+
+from cv.production.counter import LineCounter
+from cv.production.tracker import TrackProcessor
 
 UI_ROOT = Path(__file__).resolve().parent
 EVIDENCE_DIR = UI_ROOT / "evidence"
@@ -54,6 +62,97 @@ def _severity_for(neg_class: str, conf: float) -> str:
     if conf >= 0.70:
         return "HIGH"
     return "MEDIUM"
+
+
+class ProductionLineCounterSession:
+    """
+    Stateful per-stream IoU tracker + virtual line-crossing counter.
+    Supports explicit ('horizontal' / 'vertical') or 'auto' dominant-axis orientation.
+    """
+
+    def __init__(self, orientation: str = "auto", source_name: str = ""):
+        self.requested_orientation = orientation
+        self.source_name = source_name.lower()
+        self.tracker = TrackProcessor(iou_threshold=0.20, max_lost=20)
+        self.h_counter: Optional[LineCounter] = None
+        self.v_counter: Optional[LineCounter] = None
+        self.active_orientation: Optional[str] = None
+        self.prev_centers: Dict[int, tuple[float, float]] = {}
+        self.total_dx = 0.0
+        self.total_dy = 0.0
+        self.line_coords: Optional[tuple[tuple[int, int], tuple[int, int]]] = None
+
+    def _init_if_needed(self, frame_shape: tuple[int, ...]) -> None:
+        if self.h_counter is not None:
+            return
+        h, w = frame_shape[:2]
+        self.h_counter = LineCounter(line_start=(0, h // 2), line_end=(w - 1, h // 2), direction="any")
+        self.v_counter = LineCounter(line_start=(w // 2, 0), line_end=(w // 2, h - 1), direction="any")
+
+        if self.requested_orientation in ("horizontal", "vertical"):
+            self.active_orientation = self.requested_orientation
+        elif any(k in self.source_name for k in ("door", "car", "bottl", "conveyor")):
+            self.active_orientation = "vertical"
+        else:
+            self.active_orientation = "horizontal"
+
+        self.line_coords = (
+            ((0, h // 2), (w - 1, h // 2))
+            if self.active_orientation == "horizontal"
+            else ((w // 2, 0), (w // 2, h - 1))
+        )
+
+    def update(self, yolo_results: Any, class_names: Any, frame_shape: tuple[int, ...]) -> Dict[str, Any]:
+        self._init_if_needed(frame_shape)
+        h, w = frame_shape[:2]
+        tracks = self.tracker.process(yolo_results, class_names)
+
+        # Accumulate motion along X and Y axes to refine 'auto' orientation
+        for tr in tracks:
+            tid = tr["track_id"]
+            x1, y1, x2, y2 = tr["bbox"]
+            cx, cy = (x1 + x2) * 0.5, (y1 + y2) * 0.5
+            if tid in self.prev_centers:
+                px, py = self.prev_centers[tid]
+                self.total_dx += abs(cx - px)
+                self.total_dy += abs(cy - py)
+            self.prev_centers[tid] = (cx, cy)
+
+        # Update both counters so switching orientation mid-stream preserves early crossings
+        self.h_counter.update(tracks)
+        self.v_counter.update(tracks)
+
+        if self.requested_orientation == "auto" and (self.total_dx + self.total_dy) > 40.0:
+            self.active_orientation = "vertical" if self.total_dx > self.total_dy * 1.1 else "horizontal"
+
+        if self.active_orientation == "vertical":
+            active_counter = self.v_counter
+            self.line_coords = ((w // 2, 0), (w // 2, h - 1))
+        else:
+            active_counter = self.h_counter
+            self.line_coords = ((0, h // 2), (w - 1, h // 2))
+
+        counts = active_counter.get_counts()
+        newly_counted = active_counter.get_newly_counted()
+        return {
+            "tracks": tracks,
+            "counts": counts,
+            "total_passed": sum(counts.values()),
+            "newly_counted": newly_counted,
+            "orientation": self.active_orientation,
+            "line_coords": self.line_coords,
+        }
+
+    def summary(self) -> Dict[str, Any]:
+        if self.h_counter is None:
+            return {"counts": {}, "total_passed": 0, "orientation": self.requested_orientation}
+        active_counter = self.v_counter if self.active_orientation == "vertical" else self.h_counter
+        counts = active_counter.get_counts()
+        return {
+            "counts": counts,
+            "total_passed": sum(counts.values()),
+            "orientation": self.active_orientation,
+        }
 
 
 class VisionAgentOrchestrator:
@@ -96,7 +195,12 @@ class VisionAgentOrchestrator:
             return ""
         return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
 
-    def _run_single_model(self, spec: ModelSpec, frame_bgr: np.ndarray) -> Dict[str, Any]:
+    def _run_single_model(
+        self,
+        spec: ModelSpec,
+        frame_bgr: np.ndarray,
+        counter_session: Optional[ProductionLineCounterSession] = None,
+    ) -> Dict[str, Any]:
         t0 = time.perf_counter()
         bundle = self.registry.get_loaded_model(spec)
         neg_set = {c.lower().strip() for c in spec.negative_classes}
@@ -150,6 +254,20 @@ class VisionAgentOrchestrator:
                 imgsz=spec.imgsz,
                 verbose=False,
             )
+            track_id_by_bbox: Dict[tuple, int] = {}
+            if counter_session is not None and spec.counting_enabled:
+                count_res = counter_session.update(results, bundle.names, frame_bgr.shape)
+                for tr in count_res["tracks"]:
+                    bx = tuple(int(round(v)) for v in tr["bbox"])
+                    track_id_by_bbox[bx] = tr["track_id"]
+                extra_info["production_count"] = {
+                    "total_passed": count_res["total_passed"],
+                    "counts": count_res["counts"],
+                    "newly_counted": count_res["newly_counted"],
+                    "orientation": count_res["orientation"],
+                    "line_coords": count_res["line_coords"],
+                }
+
             if results:
                 r = results[0]
                 names = r.names
@@ -165,6 +283,7 @@ class VisionAgentOrchestrator:
                             continue
                         conf = float(box.conf.item())
                         x1, y1, x2, y2 = [int(round(v)) for v in box.xyxy[0].tolist()]
+                        tid = track_id_by_bbox.get((x1, y1, x2, y2))
                         is_neg = cls_name.lower().strip() in neg_set
                         item = {
                             "model_id": spec.model_id,
@@ -173,6 +292,7 @@ class VisionAgentOrchestrator:
                             "class_name": cls_name,
                             "confidence": round(conf, 4),
                             "bbox": [x1, y1, x2, y2],
+                            "track_id": tid,
                             "is_negative": is_neg,
                         }
                         detections.append(item)
@@ -191,9 +311,34 @@ class VisionAgentOrchestrator:
         }
 
     @staticmethod
-    def _annotate_frame(frame_bgr: np.ndarray, all_detections: List[Dict[str, Any]]) -> np.ndarray:
+    def _annotate_frame(
+        frame_bgr: np.ndarray,
+        all_detections: List[Dict[str, Any]],
+        counting_overlays: Optional[List[Dict[str, Any]]] = None,
+    ) -> np.ndarray:
         canvas = frame_bgr.copy()
         h, w = canvas.shape[:2]
+
+        # Draw counting lines first so boxes sit cleanly over them
+        total_passed = 0
+        if counting_overlays:
+            for ov in counting_overlays:
+                total_passed += int(ov.get("total_passed", 0))
+                coords = ov.get("line_coords")
+                if coords:
+                    p1, p2 = coords
+                    cv2.line(canvas, p1, p2, (0, 215, 255), 3)
+                    lbl = f"COUNT LINE ({ov.get('orientation', '').upper()})"
+                    cv2.putText(
+                        canvas,
+                        lbl,
+                        (max(12, p1[0] + 10), max(28, p1[1] - 10)),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.55,
+                        (0, 215, 255),
+                        2,
+                        cv2.LINE_AA,
+                    )
 
         # Draw positive detections first, negative detections on top so alerts stand out
         ordered = sorted(all_detections, key=lambda d: bool(d.get("is_negative", False)))
@@ -202,14 +347,15 @@ class VisionAgentOrchestrator:
             x1, y1, x2, y2 = det["bbox"]
             x1, y1 = max(0, x1), max(0, y1)
             x2, y2 = min(w - 1, x2), min(h - 1, y2)
+            tid_str = f"#{det['track_id']} " if det.get("track_id") is not None else ""
 
             if is_neg:
                 color = (35, 45, 245)  # Crimson Red
-                tag = f"[ALERT] {det['class_name']} {det['confidence']*100:.0f}%"
+                tag = f"[ALERT] {tid_str}{det['class_name']} {det['confidence']*100:.0f}%"
                 thickness = 3
             else:
                 color = (60, 210, 110)  # Emerald Green
-                tag = f"{det['class_name']} {det['confidence']*100:.0f}%"
+                tag = f"{tid_str}{det['class_name']} {det['confidence']*100:.0f}%"
                 thickness = 2
 
             cv2.rectangle(canvas, (x1, y1), (x2, y2), color, thickness)
@@ -228,7 +374,30 @@ class VisionAgentOrchestrator:
                 cv2.LINE_AA,
             )
 
+        if counting_overlays:
+            hud = f"PRODUCTION COUNT: {total_passed}"
+            (hw, hh), _ = cv2.getTextSize(hud, cv2.FONT_HERSHEY_SIMPLEX, 0.72, 2)
+            cv2.rectangle(canvas, (12, 12), (28 + hw, 24 + hh + 6), (20, 30, 45), -1)
+            cv2.rectangle(canvas, (12, 12), (28 + hw, 24 + hh + 6), (0, 215, 255), 2)
+            cv2.putText(canvas, hud, (20, 20 + hh), cv2.FONT_HERSHEY_SIMPLEX, 0.72, (0, 235, 255), 2, cv2.LINE_AA)
+
         return canvas
+
+    def step_counters_only(
+        self,
+        frame_bgr: np.ndarray,
+        session_counters: Dict[str, ProductionLineCounterSession],
+        source_name: str = "Direct Input",
+    ) -> None:
+        """Advance line-crossing trackers on skipped video frames so no items are missed."""
+        for spec in self.registry.get_active_specs():
+            if not spec.counting_enabled or spec.kind != "yolo":
+                continue
+            cs = session_counters.get(spec.model_id)
+            if cs is None:
+                cs = ProductionLineCounterSession(orientation=spec.line_orientation, source_name=source_name)
+                session_counters[spec.model_id] = cs
+            self._run_single_model(spec, frame_bgr, counter_session=cs)
 
     def inspect_frame(
         self,
@@ -237,6 +406,7 @@ class VisionAgentOrchestrator:
         camera_id: str = "UI-INPUT-01",
         save_evidence: bool = True,
         frame_index: Optional[int] = None,
+        session_counters: Optional[Dict[str, ProductionLineCounterSession]] = None,
     ) -> Dict[str, Any]:
         """Run full Agentic inspection pipeline on a single BGR frame."""
         ts_str = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -262,6 +432,7 @@ class VisionAgentOrchestrator:
                 "popup_alerts": [],
                 "agent_messages": agent_messages,
                 "model_summaries": [],
+                "production_counts": {"total_passed": 0, "by_class": {}, "by_model": []},
                 "total_latency_ms": 0.0,
             }
 
@@ -282,11 +453,21 @@ class VisionAgentOrchestrator:
         all_detections: List[Dict[str, Any]] = []
         all_negatives: List[Dict[str, Any]] = []
         model_summaries: List[Dict[str, Any]] = []
+        counting_overlays: List[Dict[str, Any]] = []
+        combined_by_class: Dict[str, int] = {}
+        total_passed_all = 0
         total_latency = 0.0
 
         for spec in active_specs:
             try:
-                res = self._run_single_model(spec, frame_bgr)
+                cs = None
+                if spec.counting_enabled and session_counters is not None:
+                    cs = session_counters.get(spec.model_id)
+                    if cs is None:
+                        cs = ProductionLineCounterSession(orientation=spec.line_orientation, source_name=source_name)
+                        session_counters[spec.model_id] = cs
+
+                res = self._run_single_model(spec, frame_bgr, counter_session=cs)
                 total_latency += res["latency_ms"]
                 all_detections.extend(res["detections"])
                 all_negatives.extend(res["negative_hits"])
@@ -297,6 +478,22 @@ class VisionAgentOrchestrator:
                     cls_counts[d["class_name"]] = cls_counts.get(d["class_name"], 0) + 1
                 summary_str = ", ".join(f"{v}× {k}" for k, v in cls_counts.items()) or "nothing matching the watchlist"
 
+                pc_info = res["extra"].get("production_count")
+                if pc_info:
+                    total_passed_all += pc_info["total_passed"]
+                    for k, v in pc_info["counts"].items():
+                        combined_by_class[k] = combined_by_class.get(k, 0) + v
+                    counting_overlays.append(
+                        {
+                            "model_id": spec.model_id,
+                            "model_name": spec.name,
+                            **pc_info,
+                        }
+                    )
+                    count_note = f" Production Count: {pc_info['total_passed']} passed."
+                else:
+                    count_note = ""
+
                 agent_messages.append(
                     {
                         "id": uuid4().hex[:8],
@@ -305,9 +502,9 @@ class VisionAgentOrchestrator:
                         "level": "alert" if neg_count > 0 else "ok",
                         "title": f"{spec.name} finished in {res['latency_ms']:.0f} ms",
                         "text": (
-                            f"I spotted {summary_str} — and {neg_count} of those need your attention."
+                            f"I spotted {summary_str} — and {neg_count} of those need your attention.{count_note}"
                             if neg_count > 0
-                            else f"I spotted {summary_str}. Everything from this check looks fine."
+                            else f"I spotted {summary_str}.{count_note or ' Everything from this check looks fine.'}"
                         ),
                         "timestamp": ts_str,
                     }
@@ -336,7 +533,7 @@ class VisionAgentOrchestrator:
                     }
                 )
 
-        annotated = self._annotate_frame(frame_bgr, all_detections)
+        annotated = self._annotate_frame(frame_bgr, all_detections, counting_overlays=counting_overlays)
         annotated_b64 = self.encode_jpeg_b64(annotated)
         popup_alerts: List[Dict[str, Any]] = []
 
@@ -440,5 +637,19 @@ class VisionAgentOrchestrator:
             "popup_alerts": popup_alerts,
             "agent_messages": agent_messages,
             "model_summaries": model_summaries,
+            "production_counts": {
+                "total_passed": total_passed_all,
+                "by_class": combined_by_class,
+                "by_model": [
+                    {
+                        "model_id": ov["model_id"],
+                        "model_name": ov["model_name"],
+                        "total_passed": ov["total_passed"],
+                        "counts": ov["counts"],
+                        "orientation": ov["orientation"],
+                    }
+                    for ov in counting_overlays
+                ],
+            },
             "total_latency_ms": round(total_latency, 1),
         }

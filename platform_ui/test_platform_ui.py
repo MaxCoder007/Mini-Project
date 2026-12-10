@@ -65,3 +65,45 @@ def test_agent_fire_and_smoke_detection():
     assert data["status"] == "NEGATIVE_DETECTED"
     neg_classes = {a["negative_class"] for a in data["popup_alerts"]}
     assert "fire" in neg_classes or "smoke" in neg_classes
+
+
+def test_production_line_counting_video_and_final_count():
+    # Isolate production_parts (satish_model) to test video line-crossing counting
+    client.post("/api/workspace/add", json={"model_id": "production_parts"})
+    for mid in ("ppe_safety", "fire_smoke", "water_bottle"):
+        client.post("/api/workspace/update", json={"model_id": mid, "enabled": False})
+
+    job_res = client.post(
+        "/api/infer/video",
+        data={"sample_path": "satish_model/data/videos/test/door.mp4", "stride": 5},
+    )
+    assert job_res.status_code == 200
+    job_id = job_res.json()["job_id"]
+
+    completed_msg = None
+    with client.websocket_connect(f"/ws/video/{job_id}") as ws:
+        while True:
+            msg = ws.receive_json()
+            if msg["type"] == "completed":
+                completed_msg = msg
+                break
+
+    assert completed_msg is not None
+    final_pc = completed_msg["final_production_counts"]
+    assert final_pc["total_passed"] == 6
+    assert final_pc["by_class"].get("car_door") == 6
+    assert "Final Production Count: 6" in completed_msg["summary_message"]["title"]
+
+
+def test_satish_counter_on_exact_line_crossing():
+    import sys as _sys
+    _satish = str(ROOT / "satish_model")
+    if _satish not in _sys.path:
+        _sys.path.insert(0, _satish)
+    from cv.production.counter import LineCounter
+
+    c = LineCounter(line_start=(100, 0), line_end=(100, 200))
+    c.update([{"track_id": 1, "class_name": "gear", "bbox": (70, 50, 110, 90)}])   # center x=90 (<100)
+    c.update([{"track_id": 1, "class_name": "gear", "bbox": (80, 50, 120, 90)}])   # center x=100 (exact line!)
+    c.update([{"track_id": 1, "class_name": "gear", "bbox": (90, 50, 130, 90)}])   # center x=110 (>100)
+    assert c.get_count("gear") == 1

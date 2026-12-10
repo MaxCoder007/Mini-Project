@@ -25,6 +25,9 @@
         <span>Watching with <strong id="stat-active-models">0</strong> skill(s)</span>
       </div>
       <div class="stat-pill">
+        <span>Production Count: <strong id="stat-production-count">0</strong></span>
+      </div>
+      <div class="stat-pill">
         <span>Alerts today: <strong id="stat-alert-count">0</strong></span>
       </div>
       <div class="stat-pill">
@@ -132,6 +135,15 @@
           <p>Choose which models you want active on the left (for example, click <strong>＋ Add</strong> to include <strong>Water Bottle Cap Inspector</strong>), then upload a photo or try a sample above.</p>
         </div>
         <img id="annotated-output" class="annotated-img hidden" alt="Annotated Inspection View" />
+      </div>
+
+      <!-- Production Count Banner -->
+      <div id="production-count-bar" class="production-bar hidden">
+        <div class="prod-left">
+          <span id="prod-badge" class="prod-badge">LIVE PRODUCTION COUNT</span>
+          <strong id="prod-total" class="prod-total">0 items passed</strong>
+        </div>
+        <div id="prod-breakdown" class="prod-breakdown"></div>
       </div>
 
       <!-- Per-Model Quick Summary Cards -->

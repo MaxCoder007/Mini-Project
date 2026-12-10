@@ -106,6 +106,7 @@ class LineCounter:
                 continue
 
             previous_position = self.previous_positions[track_id]
+            current_side = self._get_side(current_position)
 
             # Check line crossing
             crossed = self._has_crossed(
@@ -128,8 +129,10 @@ class LineCounter:
                     f"Total: {self.counts[class_name]}"
                 )
 
-            # Save current position
-            self.previous_positions[track_id] = current_position
+            # Only update reference position when strictly off the line so an
+            # object landing on side == 0 still registers a crossing next frame.
+            if current_side != 0:
+                self.previous_positions[track_id] = current_position
 
     # ========================================================
     # GET COUNTS

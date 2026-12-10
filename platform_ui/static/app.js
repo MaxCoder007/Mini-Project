@@ -97,6 +97,21 @@ function renderWorkspaceModels() {
         <span>Sensitivity: <strong id="conf-val-${m.model_id}">${Math.round(Number(m.conf_threshold) * 100)}%</strong></span>
         <input type="range" min="0.05" max="0.90" step="0.05" value="${m.conf_threshold}" data-conf-mid="${m.model_id}" />
       </div>
+      ${
+        m.kind === "yolo"
+          ? `<div class="counting-row">
+              <label title="Track items and count when they cross the line">
+                <input type="checkbox" ${m.counting_enabled ? "checked" : ""} data-count-mid="${m.model_id}" />
+                <span>Count items passed</span>
+              </label>
+              <select class="select-input select-sm" data-ori-mid="${m.model_id}" ${m.counting_enabled ? "" : "disabled"}>
+                <option value="auto" ${m.line_orientation === "auto" ? "selected" : ""}>Auto line</option>
+                <option value="horizontal" ${m.line_orientation === "horizontal" ? "selected" : ""}>Horizontal</option>
+                <option value="vertical" ${m.line_orientation === "vertical" ? "selected" : ""}>Vertical</option>
+              </select>
+            </div>`
+          : ""
+      }
       <div class="class-pills-label">Alert me if Iris spots:</div>
       <div class="class-pills">${pillsHtml}</div>
     `;
@@ -134,6 +149,28 @@ function renderWorkspaceModels() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ model_id: e.target.dataset.confMid, conf_threshold: parseFloat(e.target.value) }),
+      });
+      await refreshCatalogAndWorkspace();
+    });
+  });
+
+  container.querySelectorAll("[data-count-mid]").forEach((el) => {
+    el.addEventListener("change", async (e) => {
+      await api("/api/workspace/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model_id: e.target.dataset.countMid, counting_enabled: e.target.checked }),
+      });
+      await refreshCatalogAndWorkspace();
+    });
+  });
+
+  container.querySelectorAll("[data-ori-mid]").forEach((el) => {
+    el.addEventListener("change", async (e) => {
+      await api("/api/workspace/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model_id: e.target.dataset.oriMid, line_orientation: e.target.value }),
       });
       await refreshCatalogAndWorkspace();
     });
@@ -297,6 +334,27 @@ function appendAgentSequence(messages, clearFirst = false) {
   feed.scrollTop = feed.scrollHeight;
 }
 
+function updateProductionCountUI(pc, isFinal = false) {
+  const bar = $("production-count-bar");
+  if (!pc || !pc.by_model || pc.by_model.length === 0) {
+    bar.classList.add("hidden");
+    return;
+  }
+  bar.classList.remove("hidden");
+  bar.classList.toggle("finalized", isFinal);
+
+  const total = pc.total_passed || 0;
+  $("stat-production-count").textContent = total;
+  $("prod-badge").textContent = isFinal ? "FINAL PRODUCTION COUNT" : "LIVE PRODUCTION COUNT";
+  $("prod-total").textContent = `${total} item${total === 1 ? "" : "s"} passed`;
+
+  const breakdown = $("prod-breakdown");
+  const entries = Object.entries(pc.by_class || {});
+  breakdown.innerHTML = entries.length
+    ? entries.map(([cls, cnt]) => `<span class="prod-pill">${cls}: ${cnt}</span>`).join("")
+    : `<span class="prod-pill">Waiting for items to cross line…</span>`;
+}
+
 function renderInferencePayload(payload, appendSeq = false) {
   $("viewport-placeholder").classList.add("hidden");
   const img = $("annotated-output");
@@ -304,6 +362,9 @@ function renderInferencePayload(payload, appendSeq = false) {
   img.classList.remove("hidden");
 
   $("stat-latency").textContent = `${payload.total_latency_ms} ms`;
+  if (payload.production_counts) {
+    updateProductionCountUI(payload.production_counts, false);
+  }
 
   const badge = $("stage-status-badge");
   if (payload.status === "NEGATIVE_DETECTED") {
@@ -323,12 +384,13 @@ function renderInferencePayload(payload, appendSeq = false) {
   for (const ms of payload.model_summaries || []) {
     const chip = document.createElement("div");
     chip.className = `result-chip ${ms.negative_count > 0 ? "has-neg" : ""}`;
+    const pcExtra = ms.extra && ms.extra.production_count ? ` · Passed: ${ms.extra.production_count.total_passed}` : "";
     const countsTxt = Object.entries(ms.class_counts || {})
       .map(([k, v]) => `${v}× ${k}`)
       .join(", ") || "Nothing spotted";
     chip.innerHTML = `
       <div class="result-chip-title">${ms.model_name} · ${ms.latency_ms}ms</div>
-      <div class="result-chip-meta">${countsTxt}</div>
+      <div class="result-chip-meta">${countsTxt}${pcExtra}</div>
     `;
     strip.appendChild(chip);
   }
@@ -438,6 +500,12 @@ async function runVideoStream({ file = null, samplePath = null }) {
     } else if (msg.type === "completed") {
       $("btn-stop-video").classList.add("hidden");
       state.activeVideoJobId = null;
+      if (msg.final_production_counts) {
+        updateProductionCountUI(msg.final_production_counts, true);
+      }
+      if (msg.summary_message) {
+        appendAgentSequence([msg.summary_message], false);
+      }
     } else if (msg.type === "error") {
       alert(msg.detail);
       $("btn-stop-video").classList.add("hidden");

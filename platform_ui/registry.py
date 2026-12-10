@@ -36,6 +36,8 @@ class ModelSpec:
     in_workspace: bool = False
     enabled: bool = True
     is_custom: bool = False
+    counting_enabled: bool = False
+    line_orientation: str = "auto"  # "auto" | "horizontal" | "vertical"
     extra: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
@@ -149,10 +151,12 @@ class ModelRegistry:
                 description="Detects 7 automotive manufacturing parts (brake_pad, bearing, spark_plug, gear, car_door, car_bonnet, car).",
                 classes=["brake_pad", "bearing", "spark_plug", "gear", "car_door", "car_bonnet", "car"],
                 negative_classes=[],
-                conf_threshold=0.25,
+                conf_threshold=0.20,
                 imgsz=512,
                 in_workspace=False,
                 enabled=True,
+                counting_enabled=True,
+                line_orientation="auto",
             ),
             ModelSpec(
                 model_id="coco_objects",
@@ -213,6 +217,8 @@ class ModelRegistry:
         conf_threshold: Optional[float] = None,
         negative_classes: Optional[List[str]] = None,
         class_filter: Optional[List[str]] = None,
+        counting_enabled: Optional[bool] = None,
+        line_orientation: Optional[str] = None,
     ) -> ModelSpec:
         with self._lock:
             spec = self._catalog.get(model_id)
@@ -226,6 +232,10 @@ class ModelRegistry:
                 spec.negative_classes = list(negative_classes)
             if class_filter is not None:
                 spec.class_filter = list(class_filter)
+            if counting_enabled is not None:
+                spec.counting_enabled = bool(counting_enabled)
+            if line_orientation in ("auto", "horizontal", "vertical"):
+                spec.line_orientation = line_orientation
             return spec
 
     def inspect_pt_file(self, model_path: str) -> Dict[str, Any]:

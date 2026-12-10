@@ -58,10 +58,15 @@ def live_dashboard():
     elif running:
         st.success("LIVE — detections and counts are updating")
     elif finished:
-        st.info(
-            "Session finished. All queued frames have been processed "
-            "unless stopped early."
+        st.success(
+            f"Session finished — Final Production Count: {sum(counts)} items passed "
+            f"across {len(CAMERAS)} camera lines."
         )
+        summary_rows = [
+            {"Camera": CAMERAS[idx]["name"], "Target Class": CAMERAS[idx]["target_class"], "Final Count": counts[idx]}
+            for idx in range(len(CAMERAS))
+        ]
+        st.table(summary_rows)
     else:
         st.info("Click Start Live Monitoring to begin.")
 
