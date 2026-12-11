@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Iris · Smart Factory Vision Assistant</title>
-  <link rel="stylesheet" href="/static/styles.css?v=7" />
+  <title>Anovi · Smart Factory Vision Assistant</title>
+  <link rel="icon" type="image/png" href="/static/anovi_logo.png?v=9" />
+  <link rel="stylesheet" href="/static/styles.css?v=9" />
 </head>
 <body>
   <!-- Friendly Pop-up Alert Stack -->
@@ -13,10 +14,12 @@
   <!-- Top Header -->
   <header class="topbar">
     <div class="topbar-left">
-      <div class="brand-avatar" title="Iris — Vision Assistant">I</div>
+      <div class="brand-avatar" title="Anovi — Anomaly Vision">
+        <img src="/static/anovi_logo.png?v=9" alt="Anovi — Anomaly Vision Logo" />
+      </div>
       <div>
-        <h1>Smart Factory Studio <span class="brand-sub">with Iris</span></h1>
-        <p class="subtitle">Pick your inspection skills, share a photo or video, and Iris will watch out for issues.</p>
+        <h1>Smart Factory Studio <span class="brand-sub">with Anovi</span></h1>
+        <p class="subtitle">Pick your inspection skills, share a photo or video, and Anovi will watch out for issues.</p>
       </div>
     </div>
     <div class="topbar-stats">
@@ -33,7 +36,7 @@
       <div class="stat-pill">
         <span>Speed: <strong id="stat-latency">—</strong></span>
       </div>
-      <label class="toggle-chime" title="Play a gentle chime when Iris spots an issue">
+      <label class="toggle-chime" title="Play a gentle chime when Anovi spots an issue">
         <input type="checkbox" id="sound-toggle" checked />
         <span>Chime</span>
       </label>
@@ -74,7 +77,7 @@
             <input type="file" id="image-file-input" accept="image/*" />
             <span id="image-file-label">📁 Drop a photo here or click to browse (JPG, PNG)</span>
           </label>
-          <button id="btn-run-image" class="btn btn-run">Ask Iris to Check</button>
+          <button id="btn-run-image" class="btn btn-run">Ask Anovi to Check</button>
         </div>
         <div class="sample-row">
           <span class="sample-label">Or try a sample:</span>
@@ -181,7 +184,7 @@
     <section class="panel panel-agent">
       <div class="panel-header">
         <div class="tabs">
-          <button class="agent-tab-btn active" data-atab="sequence">💬 Iris's Updates</button>
+          <button class="agent-tab-btn active" data-atab="sequence">💬 Anovi's Updates</button>
           <button class="agent-tab-btn" data-atab="history">📋 Alert History</button>
         </div>
         <button id="btn-clear-agent" class="btn btn-sm btn-ghost">Clear</button>
@@ -189,9 +192,9 @@
 
       <div id="agent-sequence-feed" class="agent-feed">
         <div class="chat-welcome">
-          <div class="chat-avatar">I</div>
+          <div class="chat-avatar" title="Anovi"><img src="/static/anovi_logo.png?v=9" alt="Anovi" /></div>
           <div class="chat-welcome-bubble">
-            <strong>Hi! I'm Iris, your factory vision assistant.</strong>
+            <strong>Hi! I'm Anovi, your factory vision assistant.</strong>
             <p>Whenever you share a photo, video, or camera feed, I'll walk through each active model step-by-step here and pop up an immediate heads-up if anything on your alert list shows up.</p>
           </div>
         </div>
@@ -222,7 +225,7 @@
         <hr class="divider" />
         <div class="custom-model-box">
           <h3>Bring Your Own Model (.pt)</h3>
-          <p class="panel-hint" style="margin-bottom:10px;">Point to a custom YOLO checkpoint and tell Iris which classes should raise an alert.</p>
+          <p class="panel-hint" style="margin-bottom:10px;">Point to a custom YOLO checkpoint and tell Anovi which classes should raise an alert.</p>
           <div class="custom-grid">
             <input type="text" id="custom-name" class="text-input" placeholder="Friendly Name (e.g. Water Bottle Watcher)" />
             <input type="text" id="custom-role" class="text-input" value="Quality Inspector" placeholder="Team Role (e.g. Safety Officer)" />
@@ -256,6 +259,6 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=7"></script>
+  <script src="/static/app.js?v=9"></script>
 </body>
 </html>

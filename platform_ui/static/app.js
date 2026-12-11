@@ -122,7 +122,7 @@ function renderWorkspaceModels() {
             </div>`
           : ""
       }
-      <div class="class-pills-label">Alert me if Iris spots:</div>
+      <div class="class-pills-label">Alert me if Anovi spots:</div>
       <div class="class-pills">${pillsHtml}</div>
     `;
     container.appendChild(card);
@@ -277,7 +277,7 @@ function showPopupAlert(alertObj) {
       <span class="popup-badge">🔔 Heads Up · ${alertObj.severity} Priority</span>
       <button class="btn-icon" style="font-size:13px;padding:2px 7px;" title="Dismiss">Got it</button>
     </div>
-    <div class="popup-title">Iris spotted "${alertObj.negative_class}" (${(alertObj.confidence * 100).toFixed(0)}% sure)</div>
+    <div class="popup-title">Anovi spotted "${alertObj.negative_class}" (${(alertObj.confidence * 100).toFixed(0)}% sure)</div>
     <div class="popup-desc">
       From <strong>${alertObj.model_name}</strong>:<br/>
       ${alertObj.recommendation}
@@ -314,10 +314,10 @@ function appendAgentSequence(messages, clearFirst = false) {
 
     const friendlyStep = msg.step_label || STEP_LABELS[msg.step] || msg.step;
     row.innerHTML = `
-      <div class="chat-avatar" title="Iris">I</div>
+      <div class="chat-avatar" title="Anovi"><img src="/static/anovi_logo.png?v=9" alt="Anovi" /></div>
       <div class="agent-msg level-${msg.level || "info"}">
         <div class="agent-msg-head">
-          <span class="agent-step">Iris · ${friendlyStep}</span>
+          <span class="agent-step">Anovi · ${friendlyStep}</span>
           <span class="agent-time">${msg.timestamp}</span>
         </div>
         <div class="agent-msg-title">${msg.title}</div>
@@ -330,7 +330,7 @@ function appendAgentSequence(messages, clearFirst = false) {
       evBtn.addEventListener("click", () =>
         openEvidenceModal({
           negative_class: msg.title,
-          model_name: "Saved by Iris",
+          model_name: "Saved by Anovi",
           evidence_url: msg.evidence_url,
           recommendation: msg.text,
         })
@@ -445,7 +445,7 @@ async function refreshIncidentHistory() {
     const row = document.createElement("div");
     row.className = "agent-bubble-row";
     row.innerHTML = `
-      <div class="chat-avatar">I</div>
+      <div class="chat-avatar" title="Anovi"><img src="/static/anovi_logo.png?v=9" alt="Anovi" /></div>
       <div class="agent-msg level-alert">
         <div class="agent-msg-head">
           <span class="agent-step">${ev.role} · ${ev.severity}</span>
@@ -761,7 +761,7 @@ async function runImageInspection({ file = null, samplePath = null }) {
   else return alert("Please pick or drop a photo first.");
 
   $("stage-status-badge").className = "stage-badge badge-idle";
-  $("stage-status-badge").textContent = "Iris is looking...";
+  $("stage-status-badge").textContent = "Anovi is looking...";
   const res = await api("/api/infer/image", { method: "POST", body: form });
   renderInferencePayload(res, false);
 }
