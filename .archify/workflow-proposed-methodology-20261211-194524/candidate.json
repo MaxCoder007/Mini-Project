@@ -1,0 +1,120 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Proposed Methodology — Anovi Agentic Vision Platform",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-proposed-methodology-20261211-194524/proposed-methodology.html"
+  },
+  "lanes": [
+    { "id": "ui", "label": "Input & Command UI" },
+    { "id": "core", "label": "Router & Anovi Agent" },
+    { "id": "pipelines", "label": "Vision, Counter & Evidence" }
+  ],
+  "phases": [
+    { "id": "ingest", "label": "1. Ingest & Route", "fromCol": 0, "toCol": 1 },
+    { "id": "perception", "label": "2. Vision & Counting", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "action", "label": "3. Evidence & Live UI", "fromCol": 4, "toCol": 4, "variant": "dashed" }
+  ],
+  "groups": [
+    { "id": "vision_core", "label": "Multi-feed perception", "lane": "pipelines", "fromCol": 2, "toCol": 3, "variant": "emphasis" },
+    { "id": "hazard_branch", "label": "Snapshot store", "lane": "pipelines", "fromCol": 4, "toCol": 4, "variant": "security" }
+  ],
+  "mainPath": ["inputs", "router", "specialists", "normalizer", "agent", "command_ui"],
+  "nodes": [
+    {
+      "id": "inputs",
+      "lane": "ui",
+      "col": 0,
+      "type": "external",
+      "label": "Input Manager",
+      "sublabel": "Photo / Video / 4-Slot",
+      "width": 132
+    },
+    {
+      "id": "router",
+      "lane": "core",
+      "col": 1,
+      "type": "backend",
+      "label": "Router & Locks",
+      "sublabel": "Auto Match + Custom .pt",
+      "tag": "async stride",
+      "width": 132
+    },
+    {
+      "id": "specialists",
+      "lane": "pipelines",
+      "col": 2,
+      "type": "backend",
+      "label": "Specialist Models",
+      "sublabel": "Safety, Quality, Prod",
+      "tag": "YOLO + PatchCore",
+      "width": 132
+    },
+    {
+      "id": "normalizer",
+      "lane": "pipelines",
+      "col": 3,
+      "type": "backend",
+      "label": "Normalizer",
+      "sublabel": "IoU + Line Counter",
+      "tag": "passed + tracked",
+      "width": 132
+    },
+    {
+      "id": "agent",
+      "lane": "core",
+      "col": 3,
+      "type": "backend",
+      "label": "Anovi Agent",
+      "sublabel": "5-Step Reasoner",
+      "width": 132
+    },
+    {
+      "id": "evidence",
+      "lane": "pipelines",
+      "col": 4,
+      "type": "database",
+      "label": "Evidence & Log",
+      "sublabel": "Cooldown + JPEG/JSONL",
+      "width": 132
+    },
+    {
+      "id": "command_ui",
+      "lane": "ui",
+      "col": 4,
+      "type": "frontend",
+      "label": "Command UI",
+      "sublabel": "FastAPI / WS + Alerts",
+      "width": 132
+    }
+  ],
+  "edges": [
+    { "id": "inputs-to-router", "from": "inputs", "to": "router", "label": "feeds + mode", "variant": "emphasis" },
+    { "id": "router-to-specialists", "from": "router", "to": "specialists", "label": "frames", "variant": "emphasis" },
+    { "id": "specialists-to-normalizer", "from": "specialists", "to": "normalizer", "label": "boxes + score", "variant": "emphasis" },
+    { "id": "normalizer-to-agent", "from": "normalizer", "to": "agent", "label": "counts + hits", "variant": "emphasis" },
+    { "id": "agent-to-evidence", "from": "agent", "to": "evidence", "label": "negative hit", "variant": "security", "role": "branch" },
+    { "id": "agent-to-ui", "from": "agent", "to": "command_ui", "label": "WS + chime", "variant": "emphasis" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Specialist Model Roles",
+      "items": [
+        "Safety: PPE Compliance (11-class YOLO) + Fire & Smoke Hazard detection",
+        "Quality: Water Bottle Cap YOLO + PatchCore Bracket Anomaly (PASS/REVIEW/FAIL)",
+        "Production: 7-class Automotive Line Counter (IoU tracker + virtual line counter)"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Agentic & Batch Orchestration",
+      "items": [
+        "4-Slot Multi-Feed Batch auto-probes frames to match best model per video class",
+        "Anovi reasons in 5 steps (Planner -> Perception -> Evaluator -> Alert -> Recommendation)",
+        "FastAPI + WebSocket streams live annotated frames, alerts, and JSONL evidence logs"
+      ]
+    }
+  ]
+}

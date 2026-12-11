@@ -108,7 +108,7 @@ function renderWorkspaceModels() {
         <input type="range" min="0.05" max="0.90" step="0.05" value="${m.conf_threshold}" data-conf-mid="${m.model_id}" />
       </div>
       ${
-        m.kind === "yolo"
+        m.model_id === "production_parts"
           ? `<div class="counting-row">
               <label title="Track items and count when they cross the line">
                 <input type="checkbox" ${m.counting_enabled ? "checked" : ""} data-count-mid="${m.model_id}" />

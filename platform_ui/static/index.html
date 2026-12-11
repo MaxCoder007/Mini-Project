@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Anovi · Smart Factory Vision Assistant</title>
   <link rel="icon" type="image/png" href="/static/anovi_logo.png?v=9" />
-  <link rel="stylesheet" href="/static/styles.css?v=9" />
+  <link rel="stylesheet" href="/static/styles.css?v=10" />
 </head>
+
 <body>
   <!-- Friendly Pop-up Alert Stack -->
   <div id="popup-container" class="popup-container" aria-live="polite"></div>
@@ -19,7 +21,8 @@
       </div>
       <div>
         <h1>Smart Factory Studio <span class="brand-sub">with Anovi</span></h1>
-        <p class="subtitle">Pick your inspection skills, share a photo or video, and Anovi will watch out for issues.</p>
+        <p class="subtitle">Pick your inspection skills, share a photo or video, and Anovi will watch out for issues.
+        </p>
       </div>
     </div>
     <div class="topbar-stats">
@@ -111,7 +114,9 @@
           <button id="btn-run-sample-video" class="btn btn-sm btn-secondary">Watch Sample</button>
         </div>
         <div id="video-progress-wrap" class="progress-wrap hidden">
-          <div class="progress-bar"><div id="video-progress-fill" class="progress-fill"></div></div>
+          <div class="progress-bar">
+            <div id="video-progress-fill" class="progress-fill"></div>
+          </div>
           <span id="video-progress-text" class="progress-text">0%</span>
         </div>
       </div>
@@ -121,7 +126,8 @@
         <div class="input-controls">
           <div>
             <strong style="font-size:13px;">Upload up to 4 different Videos / Images</strong>
-            <span class="sample-label" style="margin-left:6px;">(defaults to Auto Best Match, or pick any specific model per slot)</span>
+            <span class="sample-label" style="margin-left:6px;">(defaults to Auto Best Match, or pick any specific model
+              per slot)</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;margin-left:auto;">
             <label class="stride-control" style="font-size:12px;">
@@ -161,7 +167,8 @@
         <div id="viewport-placeholder" class="viewport-placeholder">
           <div class="placeholder-badge">👋</div>
           <h3>Ready whenever you are</h3>
-          <p>Choose which models you want active on the left (for example, click <strong>＋ Add</strong> to include <strong>Water Bottle Cap Inspector</strong>), then upload a photo, video, or multiple feeds above.</p>
+          <p>Choose which models you want active on the left (for example, click <strong>＋ Add</strong> to include
+            <strong>Water Bottle Cap Inspector</strong>), then upload a photo, video, or multiple feeds above.</p>
         </div>
         <img id="annotated-output" class="annotated-img hidden" alt="Annotated Inspection View" />
         <div id="batch-grid" class="batch-grid hidden"></div>
@@ -195,7 +202,8 @@
           <div class="chat-avatar" title="Anovi"><img src="/static/anovi_logo.png?v=9" alt="Anovi" /></div>
           <div class="chat-welcome-bubble">
             <strong>Hi! I'm Anovi, your factory vision assistant.</strong>
-            <p>Whenever you share a photo, video, or camera feed, I'll walk through each active model step-by-step here and pop up an immediate heads-up if anything on your alert list shows up.</p>
+            <p>Whenever you share a photo, video, or camera feed, I'll walk through each active model step-by-step here
+              and pop up an immediate heads-up if anything on your alert list shows up.</p>
           </div>
         </div>
       </div>
@@ -212,25 +220,32 @@
       <div class="modal-header">
         <div>
           <h2>Add a Detection Model</h2>
-          <p class="panel-hint">Pick a ready-made model (like <strong>Water Bottle Cap Inspector</strong>) or load your own <code>.pt</code> weights.</p>
+          <p class="panel-hint">Pick a ready-made model (like <strong>Water Bottle Cap Inspector</strong>) or load your
+            own <code>.pt</code> weights.</p>
         </div>
         <button id="btn-close-catalog" class="btn-icon">✕</button>
       </div>
       <div class="modal-body">
         <div class="catalog-search-row">
-          <input type="text" id="catalog-search" class="text-input" placeholder="Search by name or what it detects (e.g. water_bottle, bottle, fire, bracket, car)..." />
+          <input type="text" id="catalog-search" class="text-input"
+            placeholder="Search by name or what it detects (e.g. water_bottle, bottle, fire, bracket, car)..." />
         </div>
         <div id="catalog-grid" class="catalog-grid"></div>
 
         <hr class="divider" />
         <div class="custom-model-box">
           <h3>Bring Your Own Model (.pt)</h3>
-          <p class="panel-hint" style="margin-bottom:10px;">Point to a custom YOLO checkpoint and tell Anovi which classes should raise an alert.</p>
+          <p class="panel-hint" style="margin-bottom:10px;">Point to a custom YOLO checkpoint and tell Anovi which
+            classes should raise an alert.</p>
           <div class="custom-grid">
-            <input type="text" id="custom-name" class="text-input" placeholder="Friendly Name (e.g. Water Bottle Watcher)" />
-            <input type="text" id="custom-role" class="text-input" value="Quality Inspector" placeholder="Team Role (e.g. Safety Officer)" />
-            <input type="text" id="custom-path" class="text-input" placeholder="File path (e.g. water_bottle/bottle_cap_best.pt)" />
-            <input type="text" id="custom-neg" class="text-input" placeholder="Alert classes (comma-separated, optional)" />
+            <input type="text" id="custom-name" class="text-input"
+              placeholder="Friendly Name (e.g. Water Bottle Watcher)" />
+            <input type="text" id="custom-role" class="text-input" value="Quality Inspector"
+              placeholder="Team Role (e.g. Safety Officer)" />
+            <input type="text" id="custom-path" class="text-input"
+              placeholder="File path (e.g. water_bottle/bottle_cap_best.pt)" />
+            <input type="text" id="custom-neg" class="text-input"
+              placeholder="Alert classes (comma-separated, optional)" />
           </div>
           <div class="custom-actions">
             <label class="file-inline">
@@ -259,6 +274,7 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=9"></script>
+  <script src="/static/app.js?v=10"></script>
 </body>
+
 </html>
