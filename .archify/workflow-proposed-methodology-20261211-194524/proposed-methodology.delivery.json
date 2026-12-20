@@ -1,17 +1,14 @@
 {
   "schemaVersion": 1,
-  "receiptId": "e111b75e-478f-434f-ac35-2d45ee3ac3db",
-  "status": "current",
+  "receiptId": "cb785fbe-5812-443d-ab44-d266068a4e1c",
+  "status": "failed",
   "command": "deliver",
-  "type": "workflow",
+  "stage": "render",
   "input": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\.archify\\workflow-proposed-methodology-20261211-194524\\candidate.json",
   "output": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\.archify\\workflow-proposed-methodology-20261211-194524\\proposed-methodology.html",
-  "specification": {
-    "sha256": "4e201f3a63d98d6ef5967018c530abe8d78035ea8a3ae9ebe6c5e5d4551af2bf",
-    "bytes": 4152
-  },
   "artifact": {
     "sha256": "a57aed03fa0d3dca8db751be2f7475405cb8408dff7f34eb0ca865af1976be54",
     "bytes": 758016
-  }
+  },
+  "error": "Workflow edge \"agent-to-evidence\" has explicit geometry that violates readable route feasibility with authored endpoint sides."
 }

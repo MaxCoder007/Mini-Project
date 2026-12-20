@@ -31,6 +31,7 @@ if str(WORKSPACE_ROOT) not in sys.path:
 
 from platform_ui.agent_engine import EVIDENCE_DIR, VisionAgentOrchestrator
 from platform_ui.registry import ModelRegistry
+from Dhanush_model.ppe_temporal import PPETemporalManager
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger("platform_ui.server")
@@ -47,6 +48,10 @@ agent = VisionAgentOrchestrator(registry)
 # Active video and batch processing jobs
 video_jobs: Dict[str, Dict[str, Any]] = {}
 batch_jobs: Dict[str, Dict[str, Any]] = {}
+webcam_ppe_sessions: Dict[str, Dict[str, Any]] = {}
+webcam_cooldown_sessions: Dict[str, Dict[tuple, int]] = {}
+webcam_frame_counters: Dict[str, int] = {}
+webcam_session_lock = threading.Lock()
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 VIDEO_EXTS = {".mp4", ".avi", ".mov", ".mkv", ".wmv", ".m4v", ".flv"}
@@ -241,6 +246,7 @@ def list_samples():
         ("Water Bottle Conveyor Sample (12s)", "water_bottle/samples/bottling_conveyor_sample.mp4"),
         ("Factory Fire & Smoke Scenario (12s)", "factory-fire-smoke-detection/samples/factory_fire_smoke_scenario.mp4"),
         ("Warehouse Switchgear Stress (15s)", "factory-fire-smoke-detection/samples/warehouse_stress_scenario.mp4"),
+        ("PPE Two Workers — Helmet vs No Helmet (10s)", "Dhanush_model/samples/two_workers_helmet_vs_no_helmet.mp4"),
         ("PPE Mixed-Class Industrial Video", "Dhanush_model/samples/mixed_class_industrial_video.mp4"),
         ("Bracket Quality Inspection Conveyor", "niteesh_model/quality_inspection/data/sample_videos/bracket_assembly_conveyor.mp4"),
     ]
@@ -287,7 +293,27 @@ def infer_webcam(payload: WebcamFramePayload):
     bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
     if bgr is None:
         raise HTTPException(status_code=400, detail="Invalid webcam image frame")
-    return agent.inspect_frame(bgr, source_name="Live Webcam", camera_id=payload.camera_id, save_evidence=True)
+    with webcam_session_lock:
+        cam_id = payload.camera_id or "WEBCAM-01"
+        if cam_id not in webcam_ppe_sessions:
+            webcam_ppe_sessions[cam_id] = {
+                "ppe_safety": PPETemporalManager(window_size=3, min_confirmations=2, cooldown_frames=10, max_lost_steps=4)
+            }
+            webcam_cooldown_sessions[cam_id] = {}
+        idx = webcam_frame_counters.get(cam_id, 0) + 1
+        webcam_frame_counters[cam_id] = idx
+        cam_ppe = webcam_ppe_sessions[cam_id]
+        cam_cd = webcam_cooldown_sessions[cam_id]
+    return agent.inspect_frame(
+        bgr,
+        source_name="Live Webcam",
+        camera_id=payload.camera_id,
+        save_evidence=True,
+        frame_index=idx,
+        session_ppe=cam_ppe,
+        session_cooldowns=cam_cd,
+        cooldown_frames=10,
+    )
 
 
 @app.post("/api/infer/video")
@@ -350,8 +376,10 @@ async def video_stream_ws(websocket: WebSocket, job_id: str):
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
     stride = job["stride"]
     stop_flag: threading.Event = job["stop_flag"]
-    last_alert_keys: Dict[tuple, int] = {}  # cooldown in frames per (model_id, neg_class)
     session_counters: Dict[str, Any] = {}
+    session_ppe: Dict[str, Any] = {}
+    session_cooldowns: Dict[tuple, int] = {}
+    prev_chat_state: Optional[str] = None
 
     try:
         frame_idx = 0
@@ -369,16 +397,20 @@ async def video_stream_ws(websocket: WebSocket, job_id: str):
                     True,
                     frame_idx,
                     session_counters,
+                    None,
+                    session_ppe,
+                    session_cooldowns,
+                    90,
                 )
 
-                # Cooldown popup alerts in video stream (avoid popping every single sampled frame for the same ongoing hazard)
-                filtered_popups = []
-                for al in res["popup_alerts"]:
-                    key = (al["model_id"], al["negative_class"])
-                    last_f = last_alert_keys.get(key, -9999)
-                    if frame_idx - last_f >= 24:
-                        filtered_popups.append(al)
-                        last_alert_keys[key] = frame_idx
+                # Stream agent reasoning on first frame, new alerts, or status changes (not repeat cooldown frames)
+                filtered_popups = res["popup_alerts"]
+                chat_msgs = (
+                    res["agent_messages"]
+                    if (filtered_popups or frame_idx == 0 or res["status"] != prev_chat_state)
+                    else []
+                )
+                prev_chat_state = res["status"]
 
                 await websocket.send_json(
                     {
@@ -390,7 +422,7 @@ async def video_stream_ws(websocket: WebSocket, job_id: str):
                         "annotated_b64": res["annotated_b64"],
                         "detections": res["detections"],
                         "popup_alerts": filtered_popups,
-                        "agent_messages": res["agent_messages"],
+                        "agent_messages": chat_msgs,
                         "model_summaries": res["model_summaries"],
                         "production_counts": res.get("production_counts", {"total_passed": 0, "by_class": {}, "by_model": []}),
                         "total_latency_ms": res["total_latency_ms"],
@@ -623,7 +655,9 @@ async def batch_stream_ws(websocket: WebSocket, batch_id: str):
         total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
         stride = feed["stride"]
         session_counters: Dict[str, Any] = {}
-        last_alert_keys: Dict[tuple, int] = {}
+        session_ppe: Dict[str, Any] = {}
+        session_cooldowns: Dict[tuple, int] = {}
+        prev_chat_state: Optional[str] = None
         last_payload: Optional[Dict[str, Any]] = None
         feed_had_negative = False
         frame_idx = 0
@@ -644,16 +678,19 @@ async def batch_stream_ws(websocket: WebSocket, batch_id: str):
                         frame_idx,
                         session_counters,
                         feed_models,
+                        session_ppe,
+                        session_cooldowns,
+                        90,
                     )
                     if res["status"] == "NEGATIVE_DETECTED":
                         feed_had_negative = True
-                    filtered_popups = []
-                    for al in res["popup_alerts"]:
-                        key = (al["model_id"], al["negative_class"])
-                        last_f = last_alert_keys.get(key, -9999)
-                        if frame_idx - last_f >= 24:
-                            filtered_popups.append(al)
-                            last_alert_keys[key] = frame_idx
+                    filtered_popups = res["popup_alerts"]
+                    chat_msgs = (
+                        res["agent_messages"]
+                        if (filtered_popups or frame_idx == 0 or res["status"] != prev_chat_state)
+                        else []
+                    )
+                    prev_chat_state = res["status"]
 
                     last_payload = {
                         "type": "feed_update",
@@ -667,7 +704,7 @@ async def batch_stream_ws(websocket: WebSocket, batch_id: str):
                         "status": res["status"],
                         "annotated_b64": res["annotated_b64"],
                         "popup_alerts": filtered_popups,
-                        "agent_messages": res["agent_messages"] if filtered_popups else [],
+                        "agent_messages": chat_msgs,
                         "model_summaries": res["model_summaries"],
                         "production_counts": res.get("production_counts", {"total_passed": 0, "by_class": {}, "by_model": []}),
                         "total_latency_ms": res["total_latency_ms"],

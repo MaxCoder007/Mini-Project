@@ -30,8 +30,12 @@ const STEP_LABELS = {
   ERROR: "Something Went Wrong",
 };
 
+let lastBeepTimeMs = 0;
 function playAlertBeep() {
   if (!$("sound-toggle").checked) return;
+  const now = Date.now();
+  if (now - lastBeepTimeMs < 1500) return;
+  lastBeepTimeMs = now;
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const osc = ctx.createOscillator();

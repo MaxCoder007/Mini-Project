@@ -28,6 +28,11 @@ if SATISH_DIR not in sys.path:
 from cv.production.counter import LineCounter
 from cv.production.tracker import TrackProcessor
 
+if str(WORKSPACE_ROOT) not in sys.path:
+    sys.path.insert(0, str(WORKSPACE_ROOT))
+
+from Dhanush_model.ppe_temporal import PPETemporalManager
+
 UI_ROOT = Path(__file__).resolve().parent
 EVIDENCE_DIR = UI_ROOT / "evidence"
 EVENTS_LOG = UI_ROOT / "events" / "agent_events.jsonl"
@@ -218,6 +223,8 @@ class VisionAgentOrchestrator:
         spec: ModelSpec,
         frame_bgr: np.ndarray,
         counter_session: Optional[ProductionLineCounterSession] = None,
+        ppe_stabilizer: Optional[PPETemporalManager] = None,
+        frame_index: Optional[int] = None,
     ) -> Dict[str, Any]:
         t0 = time.perf_counter()
         bundle = self.registry.get_loaded_model(spec)
@@ -227,6 +234,7 @@ class VisionAgentOrchestrator:
 
         detections: List[Dict[str, Any]] = []
         negative_hits: List[Dict[str, Any]] = []
+        alert_hits: List[Dict[str, Any]] = []
         extra_info: Dict[str, Any] = {}
 
         if spec.kind == "patchcore":
@@ -265,6 +273,7 @@ class VisionAgentOrchestrator:
             detections.append(item)
             if is_neg:
                 negative_hits.append(item)
+                alert_hits.append(item)
             extra_info["anomaly_score"] = round(score, 4)
             extra_info["verdict"] = verdict
         else:
@@ -321,6 +330,14 @@ class VisionAgentOrchestrator:
                         detections.append(item)
                         if is_neg:
                             negative_hits.append(item)
+                            alert_hits.append(item)
+
+            if spec.model_id == "ppe_safety" and ppe_stabilizer is not None:
+                ppe_res = ppe_stabilizer.update(detections, spec.negative_classes, frame_index=frame_index)
+                detections = ppe_res["detections"]
+                negative_hits = ppe_res["confirmed_hits"]
+                alert_hits = ppe_res["alert_hits"]
+                extra_info["ppe_temporal"] = ppe_res["stats"]
 
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         return {
@@ -330,6 +347,7 @@ class VisionAgentOrchestrator:
             "latency_ms": latency_ms,
             "detections": detections,
             "negative_hits": negative_hits,
+            "alert_hits": alert_hits,
             "extra": extra_info,
         }
 
@@ -374,8 +392,17 @@ class VisionAgentOrchestrator:
 
             if is_neg:
                 color = (35, 45, 245)  # Crimson Red
-                tag = f"[ALERT] {tid_str}{det['class_name']} {det['confidence']*100:.0f}%"
+                if det.get("in_cooldown"):
+                    tag = f"[COOLDOWN] {tid_str}{det['class_name']} {det['confidence']*100:.0f}%"
+                elif det.get("confirm_count") is not None:
+                    tag = f"[CONFIRMED {det['confirm_count']}/{det['confirm_window']}] {tid_str}{det['class_name']} {det['confidence']*100:.0f}%"
+                else:
+                    tag = f"[ALERT] {tid_str}{det['class_name']} {det['confidence']*100:.0f}%"
                 thickness = 3
+            elif det.get("confirm_count") is not None and not det.get("confirmed", False):
+                color = (0, 165, 255)  # Amber for unconfirmed transient detection
+                tag = f"[VERIFY {det['confirm_count']}/{det['confirm_window']}] {tid_str}{det['class_name']} {det['confidence']*100:.0f}%"
+                thickness = 2
             else:
                 color = (60, 210, 110)  # Emerald Green
                 tag = f"{tid_str}{det['class_name']} {det['confidence']*100:.0f}%"
@@ -528,6 +555,9 @@ class VisionAgentOrchestrator:
         frame_index: Optional[int] = None,
         session_counters: Optional[Dict[str, ProductionLineCounterSession]] = None,
         allowed_model_ids: Optional[List[str]] = None,
+        session_ppe: Optional[Dict[str, PPETemporalManager]] = None,
+        session_cooldowns: Optional[Dict[tuple, int]] = None,
+        cooldown_frames: int = 90,
     ) -> Dict[str, Any]:
         """Run full Agentic inspection pipeline on a single BGR frame."""
         ts_str = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -579,6 +609,7 @@ class VisionAgentOrchestrator:
 
         all_detections: List[Dict[str, Any]] = []
         all_negatives: List[Dict[str, Any]] = []
+        all_alertable_negatives: List[Dict[str, Any]] = []
         model_summaries: List[Dict[str, Any]] = []
         counting_overlays: List[Dict[str, Any]] = []
         combined_by_class: Dict[str, int] = {}
@@ -597,12 +628,48 @@ class VisionAgentOrchestrator:
                         cs = ProductionLineCounterSession(orientation=spec.line_orientation, source_name=source_name)
                         session_counters[spec.model_id] = cs
 
-                res = self._run_single_model(spec, frame_bgr, counter_session=cs)
+                ppe_stab = None
+                if spec.model_id == "ppe_safety" and session_ppe is not None:
+                    ppe_stab = session_ppe.get(spec.model_id)
+                    if ppe_stab is None:
+                        ppe_stab = PPETemporalManager()
+                        session_ppe[spec.model_id] = ppe_stab
+
+                res = self._run_single_model(
+                    spec,
+                    frame_bgr,
+                    counter_session=cs,
+                    ppe_stabilizer=ppe_stab,
+                    frame_index=frame_index,
+                )
                 total_latency += res["latency_ms"]
+                raw_alert_hits = res.get("alert_hits", res["negative_hits"])
+
+                # Apply stream cooldown inside engine for non-PPE models so evidence/events.jsonl/popups don't spam
+                if spec.model_id != "ppe_safety" and session_cooldowns is not None and frame_index is not None:
+                    filtered_non_ppe_alerts = []
+                    newly_alerted_keys = set()
+                    for hit in raw_alert_hits:
+                        cd_key = (spec.model_id, str(hit["class_name"]).lower().strip())
+                        last_f = session_cooldowns.get(cd_key)
+                        if last_f is not None and (frame_index - last_f) < cooldown_frames and cd_key not in newly_alerted_keys:
+                            hit["in_cooldown"] = True
+                            hit["should_alert"] = False
+                        else:
+                            hit["in_cooldown"] = False
+                            hit["should_alert"] = True
+                            filtered_non_ppe_alerts.append(hit)
+                            newly_alerted_keys.add(cd_key)
+                    for k in newly_alerted_keys:
+                        session_cooldowns[k] = frame_index
+                    raw_alert_hits = filtered_non_ppe_alerts
+
                 all_detections.extend(res["detections"])
                 all_negatives.extend(res["negative_hits"])
+                all_alertable_negatives.extend(raw_alert_hits)
 
                 neg_count = len(res["negative_hits"])
+                alert_count = len(raw_alert_hits)
                 cls_counts: Dict[str, int] = {}
                 for d in res["detections"]:
                     cls_counts[d["class_name"]] = cls_counts.get(d["class_name"], 0) + 1
@@ -671,7 +738,7 @@ class VisionAgentOrchestrator:
         annotated_b64 = self.encode_jpeg_b64(annotated)
         popup_alerts: List[Dict[str, Any]] = []
 
-        if all_negatives:
+        if all_alertable_negatives:
             evidence_url = ""
             if save_evidence:
                 ev_name = f"alert_{int(time.time() * 1000)}_{uuid4().hex[:6]}.jpg"
@@ -679,23 +746,26 @@ class VisionAgentOrchestrator:
                 cv2.imwrite(str(ev_path), annotated)
                 evidence_url = f"/evidence/{ev_name}"
 
-            # Group negative hits by (model_id, class_name) to avoid noisy duplicate popups on the same frame
+            # Group negative hits by (model_id, class_name, track_id) so distinct worker tracks keep separate identities
             grouped: Dict[tuple, Dict[str, Any]] = {}
-            for hit in all_negatives:
-                key = (hit["model_id"], hit["class_name"])
+            for hit in all_alertable_negatives:
+                key = (hit["model_id"], hit["class_name"], hit.get("track_id"))
                 if key not in grouped or hit["confidence"] > grouped[key]["confidence"]:
                     grouped[key] = dict(hit)
                 grouped[key]["count"] = grouped.get(key, {}).get("count", 0) + 1
 
-            neg_labels = ", ".join(f"{v['count']}× {v['class_name']}" for v in grouped.values())
+            neg_labels = ", ".join(
+                f"{v['count']}× {v['class_name']}" + (f" (Track #{v['track_id']})" if v.get("track_id") is not None else "")
+                for v in grouped.values()
+            )
             agent_messages.append(
                 {
                     "id": uuid4().hex[:8],
                     "step": "EVALUATOR",
-                    "step_label": "Issue Found",
+                    "step_label": "Confirmed Issue",
                     "level": "alert",
-                    "title": f"Hold on — I caught {len(all_negatives)} concern(s)",
-                    "text": f"I found {neg_labels}, which is on your alert list. Preparing a heads-up for your team.",
+                    "title": f"Hold on — I confirmed {len(all_alertable_negatives)} concern(s)",
+                    "text": f"I verified {neg_labels} on your alert list. Preparing a heads-up for your team.",
                     "timestamp": ts_str,
                 }
             )
@@ -711,6 +781,7 @@ class VisionAgentOrchestrator:
                     "camera_id": camera_id,
                     "source": source_name,
                     "frame_index": frame_index,
+                    "track_id": hit.get("track_id"),
                     "role": hit["role"],
                     "model_id": hit["model_id"],
                     "model_name": hit["model_name"],
@@ -749,18 +820,46 @@ class VisionAgentOrchestrator:
                 }
             )
             status = "NEGATIVE_DETECTED"
-        else:
+        elif all_negatives:
+            # Violation remains confirmed on screen, but per-track cooldown is suppressing repeat popups
             agent_messages.append(
                 {
                     "id": uuid4().hex[:8],
                     "step": "EVALUATOR",
-                    "step_label": "All Clear",
-                    "level": "ok",
-                    "title": "Everything looks good!",
-                    "text": f"I checked across {len(active_specs)} active watcher(s) and didn't spot any issues.",
+                    "step_label": "Cooldown Active",
+                    "level": "warn",
+                    "title": "Ongoing violation tracked (cooldown active)",
+                    "text": f"Tracking {len(all_negatives)} confirmed violation(s); repeat alert suppressed during track cooldown.",
                     "timestamp": ts_str,
                 }
             )
+            status = "NEGATIVE_DETECTED"
+        else:
+            pending_cnt = sum(1 for d in all_detections if d.get("confirm_count") is not None and not d.get("confirmed"))
+            if pending_cnt:
+                agent_messages.append(
+                    {
+                        "id": uuid4().hex[:8],
+                        "step": "EVALUATOR",
+                        "step_label": "Verifying",
+                        "level": "info",
+                        "title": "Monitoring transient PPE detection",
+                        "text": f"Held {pending_cnt} transient detection(s) for temporal confirmation before alerting.",
+                        "timestamp": ts_str,
+                    }
+                )
+            else:
+                agent_messages.append(
+                    {
+                        "id": uuid4().hex[:8],
+                        "step": "EVALUATOR",
+                        "step_label": "All Clear",
+                        "level": "ok",
+                        "title": "Everything looks good!",
+                        "text": f"I checked across {len(active_specs)} active watcher(s) and didn't spot any confirmed issues.",
+                        "timestamp": ts_str,
+                    }
+                )
             status = "CLEAN"
 
         return {

@@ -18,6 +18,13 @@ import cv2
 import torch
 from ultralytics import YOLO
 
+try:
+    from Dhanush_model.ppe_temporal import PPETemporalManager
+except ImportError:
+    from ppe_temporal import PPETemporalManager
+
+PPE_NEGATIVE_CLASSES = ("no_helmet", "no_goggle", "no_gloves", "no_boots")
+
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv", ".wmv", ".m4v", ".flv"}
@@ -92,6 +99,36 @@ def parse_args() -> argparse.Namespace:
         type=str,
         default=None,
         help="Path to class mapping JSON (default: config/class_mapping.json)."
+    )
+    parser.add_argument(
+        "--confirm-window",
+        type=int,
+        default=5,
+        help="Sliding window length for temporal PPE confirmation (default: 5)."
+    )
+    parser.add_argument(
+        "--confirm-min",
+        type=int,
+        default=3,
+        help="Minimum negative hits inside confirm-window to confirm alert (default: 3)."
+    )
+    parser.add_argument(
+        "--cooldown-frames",
+        type=int,
+        default=120,
+        help="Per-track, per-class alert cooldown in frames (default: 120)."
+    )
+    parser.add_argument(
+        "--iou-track",
+        type=float,
+        default=0.20,
+        help="IoU / spatial similarity threshold for PPE subject tracking across frames (default: 0.20)."
+    )
+    parser.add_argument(
+        "--no-temporal",
+        action="store_true",
+        default=False,
+        help="Disable temporal confirmation and cooldown filtering (raw frame decisions)."
     )
     return parser.parse_args()
 
@@ -185,7 +222,8 @@ def process_video_or_stream(
     save_annotated: bool,
     save_txt: bool,
     counts: Counter,
-    is_webcam: bool = False
+    is_webcam: bool = False,
+    temporal_manager: PPETemporalManager | None = None,
 ) -> int:
     cap = cv2.VideoCapture(source)
     if not cap.isOpened():
@@ -238,19 +276,50 @@ def process_video_or_stream(
             boxes = result.boxes
 
             labels_to_save = []
+            raw_dets = []
             if boxes is not None and len(boxes) > 0:
                 for box in boxes:
                     cls_id = int(box.cls.item())
                     score = float(box.conf.item())
                     counts[cls_id] += 1
+                    cls_name = class_map.get(cls_id, str(cls_id))
+                    x1, y1, x2, y2 = [float(v) for v in box.xyxy[0].tolist()]
+                    raw_dets.append({"class_name": cls_name, "confidence": score, "bbox": [x1, y1, x2, y2]})
                     if save_txt:
                         xywhn = box.xywhn[0].tolist()
                         labels_to_save.append(
                             f"{cls_id} {xywhn[0]:.6f} {xywhn[1]:.6f} {xywhn[2]:.6f} {xywhn[3]:.6f} {score:.4f}"
                         )
 
+            stab_res = None
+            if temporal_manager is not None:
+                stab_res = temporal_manager.update(raw_dets, PPE_NEGATIVE_CLASSES, frame_index=frame_idx)
+                for alert_det in stab_res["alert_hits"]:
+                    print(
+                        f"[PPE ALERT] Frame {frame_idx} | Track #{alert_det['track_id']} | "
+                        f"{alert_det['class_name']} ({alert_det['confirm_count']}/{alert_det['confirm_window']} frames, "
+                        f"conf={alert_det['confidence']:.2f})"
+                    )
+
             if save_annotated and writer is not None:
-                annotated_frame = result.plot()
+                if stab_res is not None:
+                    annotated_frame = frame.copy()
+                    for det in stab_res["detections"]:
+                        dx1, dy1, dx2, dy2 = [int(round(v)) for v in det["bbox"]]
+                        tid_tag = f"#{det['track_id']} " if det.get("track_id") is not None else ""
+                        if det.get("confirmed"):
+                            col = (35, 45, 245)
+                            lbl = f"[{'COOLDOWN' if det.get('in_cooldown') else 'CONFIRMED'}] {tid_tag}{det['class_name']} {det['confidence']*100:.0f}%"
+                        elif det.get("confirm_count") is not None:
+                            col = (0, 165, 255)
+                            lbl = f"[VERIFY {det['confirm_count']}/{det['confirm_window']}] {tid_tag}{det['class_name']} {det['confidence']*100:.0f}%"
+                        else:
+                            col = (60, 210, 110)
+                            lbl = f"{tid_tag}{det['class_name']} {det['confidence']*100:.0f}%"
+                        cv2.rectangle(annotated_frame, (dx1, dy1), (dx2, dy2), col, 2)
+                        cv2.putText(annotated_frame, lbl, (dx1, max(18, dy1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, col, 2)
+                else:
+                    annotated_frame = result.plot()
                 writer.write(annotated_frame)
 
             if save_txt and labels_dir:
@@ -278,7 +347,8 @@ def print_summary(
     total_frames: int | None,
     output_dir: Path,
     save_annotated: bool,
-    save_txt: bool
+    save_txt: bool,
+    temporal_manager: PPETemporalManager | None = None,
 ) -> None:
     print("\n" + "=" * 50)
     print("        CONSTRUCTION-PPE INFERENCE SUMMARY        ")
@@ -293,6 +363,12 @@ def print_summary(
         count = counts[cls_id]
         print(f"  [{cls_id:2d}] {cls_name:12s} : {count:6d}")
     print(f"  Total detections : {total_detections:6d}")
+
+    if temporal_manager is not None:
+        print("\n--- Temporal Confirmation & Cooldown Summary ---")
+        print(f"  Confirmed Alert Events  : {temporal_manager.confirmed_event_count}")
+        print(f"  Transients Suppressed   : {temporal_manager.suppressed_transient_count}")
+        print(f"  Cooldown Suppressed     : {temporal_manager.suppressed_cooldown_count}")
 
     print("\n--- Output Locations ---")
     if save_annotated:
@@ -342,6 +418,16 @@ def main() -> None:
 
     counts = Counter()
     total_frames = None
+    temporal_mgr = (
+        None
+        if args.no_temporal
+        else PPETemporalManager(
+            window_size=args.confirm_window,
+            min_confirmations=args.confirm_min,
+            cooldown_frames=args.cooldown_frames,
+            iou_threshold=args.iou_track,
+        )
+    )
 
     input_str = args.input.strip()
 
@@ -361,7 +447,8 @@ def main() -> None:
             save_annotated=args.save_annotated,
             save_txt=args.save_txt,
             counts=counts,
-            is_webcam=True
+            is_webcam=True,
+            temporal_manager=temporal_mgr,
         )
     else:
         input_path = Path(input_str)
@@ -389,7 +476,8 @@ def main() -> None:
                     device=device,
                     save_annotated=args.save_annotated,
                     save_txt=args.save_txt,
-                    counts=counts
+                    counts=counts,
+                    temporal_manager=temporal_mgr,
                 )
             for vid_p in video_files:
                 frames_done = process_video_or_stream(
@@ -403,7 +491,8 @@ def main() -> None:
                     device=device,
                     save_annotated=args.save_annotated,
                     save_txt=args.save_txt,
-                    counts=counts
+                    counts=counts,
+                    temporal_manager=temporal_mgr,
                 )
                 total_frames = (total_frames or 0) + frames_done
 
@@ -420,7 +509,8 @@ def main() -> None:
                 device=device,
                 save_annotated=args.save_annotated,
                 save_txt=args.save_txt,
-                counts=counts
+                counts=counts,
+                temporal_manager=temporal_mgr,
             )
         elif input_path.suffix.lower() in VIDEO_EXTENSIONS:
             print(f"\nProcessing video: {input_path}")
@@ -435,7 +525,8 @@ def main() -> None:
                 device=device,
                 save_annotated=args.save_annotated,
                 save_txt=args.save_txt,
-                counts=counts
+                counts=counts,
+                temporal_manager=temporal_mgr,
             )
         else:
             print(f"[Error] Unsupported input file format: {input_path.suffix}")
@@ -449,7 +540,8 @@ def main() -> None:
         total_frames=total_frames,
         output_dir=output_dir,
         save_annotated=args.save_annotated,
-        save_txt=args.save_txt
+        save_txt=args.save_txt,
+        temporal_manager=temporal_mgr,
     )
 
 

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "command": "deliver",
+  "status": "pending",
+  "receiptId": "cb785fbe-5812-443d-ab44-d266068a4e1c",
+  "input": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\.archify\\workflow-proposed-methodology-20261211-194524\\candidate.json",
+  "output": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\.archify\\workflow-proposed-methodology-20261211-194524\\proposed-methodology.html"
+}

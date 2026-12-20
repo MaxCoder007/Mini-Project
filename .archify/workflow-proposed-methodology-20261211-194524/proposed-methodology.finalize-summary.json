@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "ok": true,
+  "ok": false,
   "command": "finalize",
-  "status": "pass",
+  "status": "fail",
   "type": "workflow",
   "quality": "showcase",
   "specification": {
     "path": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\.archify\\workflow-proposed-methodology-20261211-194524\\candidate.json",
-    "sha256": "4e201f3a63d98d6ef5967018c530abe8d78035ea8a3ae9ebe6c5e5d4551af2bf",
-    "bytes": 4152
+    "sha256": "5da0c5c9028cd6a444d714aa971ddba33866f4c8bd6919bda63a2e3371e0dfa1",
+    "bytes": 4230
   },
   "artifact": {
     "path": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\.archify\\workflow-proposed-methodology-20261211-194524\\proposed-methodology.html",
@@ -16,21 +16,72 @@
     "bytes": 758016
   },
   "gates": {
-    "validate": "pass",
-    "deliver": "pass",
-    "check": "pass",
-    "browser-check": "pass"
+    "validate": "fail",
+    "deliver": "not-run",
+    "check": "not-run",
+    "browser-check": "not-run"
   },
-  "diagnostics": [],
+  "failedStage": "validate",
+  "diagnostics": [
+    {
+      "code": "workflow/explicit-pin-conflict",
+      "severity": "error",
+      "message": "Workflow edge \"agent-to-evidence\" has explicit geometry that violates readable route feasibility with authored endpoint sides.",
+      "subject": {
+        "diagramType": "workflow",
+        "edge": "agent-to-evidence",
+        "from": "agent",
+        "to": "evidence",
+        "path": "/edges/4/toSide"
+      },
+      "evidence": {
+        "invariant": "readable route feasibility with authored endpoint sides",
+        "conflictingPins": [
+          {
+            "edge": "agent-to-evidence",
+            "field": "toSide",
+            "path": "/edges/4/toSide",
+            "value": "top"
+          }
+        ],
+        "actualCoordinates": {
+          "sourceAnchor": [
+            706.4,
+            284
+          ],
+          "targetAnchor": [
+            706.4,
+            377
+          ]
+        },
+        "fromSide": "bottom",
+        "toSide": "top",
+        "attemptedCandidateFamilies": [
+          "facing-straight",
+          "horizontal-then-vertical",
+          "vertical-then-horizontal",
+          "lane-gap-corridor",
+          "column-gap-corridor",
+          "outside-left",
+          "outside-right",
+          "top-corridor",
+          "bottom-corridor"
+        ],
+        "candidateCount": 9
+      },
+      "supportedFixes": [
+        "remove toSide from edge \"agent-to-evidence\" so readable-v2 can replan the remaining endpoint-side pins"
+      ]
+    }
+  ],
   "diagnosticSummary": {
-    "total": 0,
-    "shown": 0,
+    "total": 1,
+    "shown": 1,
     "truncated": false
   },
   "evidence": {
     "receipt": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\.archify\\workflow-proposed-methodology-20261211-194524\\proposed-methodology.finalize.json",
-    "summaryReceipt": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\.archify\\workflow-proposed-methodology-20261211-194524\\proposed-methodology.finalize-summary.json",
-    "browserCheckReceipt": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\.archify\\workflow-proposed-methodology-20261211-194524\\proposed-methodology.browser-check.json"
+    "summaryReceipt": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\.archify\\workflow-proposed-methodology-20261211-194524\\proposed-methodology.finalize-summary.json"
   },
   "update": {
     "status": "update_available",
@@ -45,61 +96,11 @@
     "eventKey": "archify@sha256:9bd02384334090925b39bd08475b08853969c123bd8d120e85eefcc11c903277"
   },
   "visualReview": "not-requested",
-  "durationMs": 3412,
-  "visualReviewRecommendation": {
-    "action": "inspect-route-readability",
-    "signals": {
-      "routesOverSuggestedBends": 3,
-      "routesOverSuggestedStretch": 1
-    },
-    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
-    "affectedRoutes": {
-      "crossings": [],
-      "detours": [
-        {
-          "relationship": {
-            "id": "agent-to-evidence",
-            "from": "agent",
-            "to": "evidence",
-            "label": "negative hit",
-            "collectionIndex": 0,
-            "artifactIndex": 1
-          },
-          "bends": 3,
-          "stretch": 1.105
-        },
-        {
-          "relationship": {
-            "id": "normalizer-to-agent",
-            "from": "normalizer",
-            "to": "agent",
-            "label": "counts + hits",
-            "collectionIndex": 3,
-            "artifactIndex": 4
-          },
-          "bends": 3,
-          "stretch": 1.194
-        },
-        {
-          "relationship": {
-            "id": "router-to-specialists",
-            "from": "router",
-            "to": "specialists",
-            "label": "frames",
-            "collectionIndex": 4,
-            "artifactIndex": 5
-          },
-          "bends": 3,
-          "stretch": 1.401
-        }
-      ],
-      "truncated": false
-    },
-    "hints": [
-      "agent → evidence needs 3 bends: move node agent or evidence so they share a row or column with matching centers, or sit diagonally with a clear corner.",
-      "normalizer → agent needs 3 bends: move node normalizer or agent so they share a row or column with matching centers, or sit diagonally with a clear corner.",
-      "router → specialists needs 3 bends: move node router or specialists so they share a row or column with matching centers, or sit diagonally with a clear corner."
-    ],
-    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  "durationMs": 1153,
+  "nextAction": {
+    "action": "edit-in-place",
+    "candidate": "C:\\Users\\heman\\Downloads\\shareable_construction_ppe_model\\.archify\\workflow-proposed-methodology-20261211-194524\\candidate.json",
+    "constraint": "Preserve unaffected semantics and geometry; do not replace the whole candidate.",
+    "then": "finalize-once"
   }
 }
